@@ -1,0 +1,9 @@
+mediapipe==0.10.21
+tensorflow==2.16.2
+opencv-python
+pandas
+scikit-learn
+matplotlib
+seaborn
+jupyter
+tqdm
