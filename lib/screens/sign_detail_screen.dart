@@ -1,0 +1,88 @@
+import 'package:flutter/material.dart';
+
+import '../models/sign.dart';
+import '../services/speech.dart';
+import 'recognize_screen.dart';
+
+class SignDetailScreen extends StatelessWidget {
+  const SignDetailScreen({super.key, required this.sign});
+
+  final Sign sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: Text(sign.label)),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Hero(tag: 'sign-${sign.mode.name}-${sign.label}', child: Image.asset(sign.image)),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: Text(sign.label, style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold)),
+              ),
+              Chip(label: Text(sign.mode.title)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _Row(label: 'Malay', value: sign.malay),
+          _Row(label: 'English', value: sign.english),
+          const SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(
+                child: OutlinedButton.icon(
+                  icon: const Icon(Icons.volume_up),
+                  label: const Text('Listen'),
+                  onPressed: () => Speech.instance.speak(sign.spoken),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: FilledButton.icon(
+                  icon: const Icon(Icons.back_hand_outlined),
+                  label: const Text('Practise'),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => RecognizeScreen(target: sign)),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'Image: Malaysian Sign Language (MSL) Image Dataset, Kaggle (CC BY-SA 4.0).',
+            style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        children: [
+          SizedBox(width: 80, child: Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor))),
+          Expanded(child: Text(value, style: theme.textTheme.titleMedium)),
+        ],
+      ),
+    );
+  }
+}

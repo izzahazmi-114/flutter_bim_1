@@ -1,0 +1,310 @@
+[
+  {
+    "label": "A",
+    "category": "alphabet",
+    "malay": "Huruf A",
+    "english": "Letter A",
+    "image": "assets/signs/alphabet_a.jpg"
+  },
+  {
+    "label": "B",
+    "category": "alphabet",
+    "malay": "Huruf B",
+    "english": "Letter B",
+    "image": "assets/signs/alphabet_b.jpg"
+  },
+  {
+    "label": "C",
+    "category": "alphabet",
+    "malay": "Huruf C",
+    "english": "Letter C",
+    "image": "assets/signs/alphabet_c.jpg"
+  },
+  {
+    "label": "D",
+    "category": "alphabet",
+    "malay": "Huruf D",
+    "english": "Letter D",
+    "image": "assets/signs/alphabet_d.jpg"
+  },
+  {
+    "label": "E",
+    "category": "alphabet",
+    "malay": "Huruf E",
+    "english": "Letter E",
+    "image": "assets/signs/alphabet_e.jpg"
+  },
+  {
+    "label": "F",
+    "category": "alphabet",
+    "malay": "Huruf F",
+    "english": "Letter F",
+    "image": "assets/signs/alphabet_f.jpg"
+  },
+  {
+    "label": "G",
+    "category": "alphabet",
+    "malay": "Huruf G",
+    "english": "Letter G",
+    "image": "assets/signs/alphabet_g.jpg"
+  },
+  {
+    "label": "H",
+    "category": "alphabet",
+    "malay": "Huruf H",
+    "english": "Letter H",
+    "image": "assets/signs/alphabet_h.jpg"
+  },
+  {
+    "label": "I",
+    "category": "alphabet",
+    "malay": "Huruf I",
+    "english": "Letter I",
+    "image": "assets/signs/alphabet_i.jpg"
+  },
+  {
+    "label": "J",
+    "category": "alphabet",
+    "malay": "Huruf J",
+    "english": "Letter J",
+    "image": "assets/signs/alphabet_j.jpg"
+  },
+  {
+    "label": "K",
+    "category": "alphabet",
+    "malay": "Huruf K",
+    "english": "Letter K",
+    "image": "assets/signs/alphabet_k.jpg"
+  },
+  {
+    "label": "L",
+    "category": "alphabet",
+    "malay": "Huruf L",
+    "english": "Letter L",
+    "image": "assets/signs/alphabet_l.jpg"
+  },
+  {
+    "label": "M",
+    "category": "alphabet",
+    "malay": "Huruf M",
+    "english": "Letter M",
+    "image": "assets/signs/alphabet_m.jpg"
+  },
+  {
+    "label": "N",
+    "category": "alphabet",
+    "malay": "Huruf N",
+    "english": "Letter N",
+    "image": "assets/signs/alphabet_n.jpg"
+  },
+  {
+    "label": "O",
+    "category": "alphabet",
+    "malay": "Huruf O",
+    "english": "Letter O",
+    "image": "assets/signs/alphabet_o.jpg"
+  },
+  {
+    "label": "P",
+    "category": "alphabet",
+    "malay": "Huruf P",
+    "english": "Letter P",
+    "image": "assets/signs/alphabet_p.jpg"
+  },
+  {
+    "label": "Q",
+    "category": "alphabet",
+    "malay": "Huruf Q",
+    "english": "Letter Q",
+    "image": "assets/signs/alphabet_q.jpg"
+  },
+  {
+    "label": "R",
+    "category": "alphabet",
+    "malay": "Huruf R",
+    "english": "Letter R",
+    "image": "assets/signs/alphabet_r.jpg"
+  },
+  {
+    "label": "S",
+    "category": "alphabet",
+    "malay": "Huruf S",
+    "english": "Letter S",
+    "image": "assets/signs/alphabet_s.jpg"
+  },
+  {
+    "label": "T",
+    "category": "alphabet",
+    "malay": "Huruf T",
+    "english": "Letter T",
+    "image": "assets/signs/alphabet_t.jpg"
+  },
+  {
+    "label": "U",
+    "category": "alphabet",
+    "malay": "Huruf U",
+    "english": "Letter U",
+    "image": "assets/signs/alphabet_u.jpg"
+  },
+  {
+    "label": "V",
+    "category": "alphabet",
+    "malay": "Huruf V",
+    "english": "Letter V",
+    "image": "assets/signs/alphabet_v.jpg"
+  },
+  {
+    "label": "W",
+    "category": "alphabet",
+    "malay": "Huruf W",
+    "english": "Letter W",
+    "image": "assets/signs/alphabet_w.jpg"
+  },
+  {
+    "label": "X",
+    "category": "alphabet",
+    "malay": "Huruf X",
+    "english": "Letter X",
+    "image": "assets/signs/alphabet_x.jpg"
+  },
+  {
+    "label": "Y",
+    "category": "alphabet",
+    "malay": "Huruf Y",
+    "english": "Letter Y",
+    "image": "assets/signs/alphabet_y.jpg"
+  },
+  {
+    "label": "Z",
+    "category": "alphabet",
+    "malay": "Huruf Z",
+    "english": "Letter Z",
+    "image": "assets/signs/alphabet_z.jpg"
+  },
+  {
+    "label": "0",
+    "category": "number",
+    "malay": "sifar",
+    "english": "zero (0)",
+    "image": "assets/signs/number_0.jpg"
+  },
+  {
+    "label": "1",
+    "category": "number",
+    "malay": "satu",
+    "english": "one (1)",
+    "image": "assets/signs/number_1.jpg"
+  },
+  {
+    "label": "2",
+    "category": "number",
+    "malay": "dua",
+    "english": "two (2)",
+    "image": "assets/signs/number_2.jpg"
+  },
+  {
+    "label": "3",
+    "category": "number",
+    "malay": "tiga",
+    "english": "three (3)",
+    "image": "assets/signs/number_3.jpg"
+  },
+  {
+    "label": "4",
+    "category": "number",
+    "malay": "empat",
+    "english": "four (4)",
+    "image": "assets/signs/number_4.jpg"
+  },
+  {
+    "label": "5",
+    "category": "number",
+    "malay": "lima",
+    "english": "five (5)",
+    "image": "assets/signs/number_5.jpg"
+  },
+  {
+    "label": "6",
+    "category": "number",
+    "malay": "enam",
+    "english": "six (6)",
+    "image": "assets/signs/number_6.jpg"
+  },
+  {
+    "label": "7",
+    "category": "number",
+    "malay": "tujuh",
+    "english": "seven (7)",
+    "image": "assets/signs/number_7.jpg"
+  },
+  {
+    "label": "8",
+    "category": "number",
+    "malay": "lapan",
+    "english": "eight (8)",
+    "image": "assets/signs/number_8.jpg"
+  },
+  {
+    "label": "9",
+    "category": "number",
+    "malay": "sembilan",
+    "english": "nine (9)",
+    "image": "assets/signs/number_9.jpg"
+  },
+  {
+    "label": "10",
+    "category": "number",
+    "malay": "sepuluh",
+    "english": "ten (10)",
+    "image": "assets/signs/number_10.jpg"
+  },
+  {
+    "label": "AWAK",
+    "category": "word",
+    "malay": "awak",
+    "english": "you",
+    "image": "assets/signs/word_awak.jpg"
+  },
+  {
+    "label": "MAAF",
+    "category": "word",
+    "malay": "maaf",
+    "english": "sorry",
+    "image": "assets/signs/word_maaf.jpg"
+  },
+  {
+    "label": "MAKAN",
+    "category": "word",
+    "malay": "makan",
+    "english": "eat",
+    "image": "assets/signs/word_makan.jpg"
+  },
+  {
+    "label": "MINUM",
+    "category": "word",
+    "malay": "minum",
+    "english": "drink",
+    "image": "assets/signs/word_minum.jpg"
+  },
+  {
+    "label": "SALAH",
+    "category": "word",
+    "malay": "salah",
+    "english": "wrong",
+    "image": "assets/signs/word_salah.jpg"
+  },
+  {
+    "label": "SAYA",
+    "category": "word",
+    "malay": "saya",
+    "english": "I / me",
+    "image": "assets/signs/word_saya.jpg"
+  },
+  {
+    "label": "TOLONG",
+    "category": "word",
+    "malay": "tolong",
+    "english": "help / please",
+    "image": "assets/signs/word_tolong.jpg"
+  }
+]

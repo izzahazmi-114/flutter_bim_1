@@ -1,5 +1,5 @@
-name: flutter_application_1
-description: "A new Flutter project."
+name: bim_app
+description: "Malaysian Sign Language (BIM/MSL) recognition and dictionary app."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -34,6 +34,9 @@ dependencies:
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
   cupertino_icons: ^1.0.8
+  tflite_flutter: ^0.12.1
+  flutter_tts: ^4.2.5
+  permission_handler: ^13.0.2
 
 dev_dependencies:
   flutter_test:
@@ -57,10 +60,16 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # To add assets to your application, add an assets section, like this:
-  # assets:
-  #   - images/a_dot_burr.jpeg
-  #   - images/a_dot_ham.jpeg
+  assets:
+    - assets/signs/
+    # Models live in ml/ (single copy, produced by ml/scripts/train.py)
+    - ml/models/hand_landmarker.task
+    - ml/models/alphabet/model.tflite
+    - ml/models/alphabet/labels.txt
+    - ml/models/number/model.tflite
+    - ml/models/number/labels.txt
+    - ml/models/word/model.tflite
+    - ml/models/word/labels.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images
