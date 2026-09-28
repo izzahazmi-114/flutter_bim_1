@@ -27,6 +27,10 @@ class Sign {
   /// Asset path of the example image.
   final String image;
 
+  /// Unique id across modes, e.g. "alphabet:A" (a letter and a number can
+  /// share a label in the future, so the mode is part of the key).
+  String get key => '${mode.name}:$label';
+
   /// What text-to-speech should say for this sign (Malay).
   String get spoken => mode == SignMode.alphabet ? label : malay;
 }

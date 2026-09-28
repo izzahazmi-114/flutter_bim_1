@@ -1,0 +1,151 @@
+import 'package:flutter/material.dart';
+
+import '../models/sign.dart';
+import '../models/sign_mode.dart';
+import '../services/sign_repository.dart';
+import '../services/speech.dart';
+import '../services/user_data.dart';
+import '../widgets/sign_card.dart';
+import 'recognize_screen.dart';
+
+/// Step through every sign of a category: look, listen, then practise with
+/// the camera. A correct practise marks the sign as learned.
+class LessonScreen extends StatefulWidget {
+  const LessonScreen({super.key, required this.mode});
+
+  final SignMode mode;
+
+  @override
+  State<LessonScreen> createState() => _LessonScreenState();
+}
+
+class _LessonScreenState extends State<LessonScreen> {
+  late final Future<List<Sign>> _signs = SignRepository.instance.byMode(widget.mode);
+  final _pages = PageController();
+  int _index = 0;
+
+  @override
+  void dispose() {
+    _pages.dispose();
+    super.dispose();
+  }
+
+  void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text('${widget.mode.title} lesson')),
+      body: FutureBuilder<List<Sign>>(
+        future: _signs,
+        builder: (context, snap) {
+          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+          final signs = snap.data!;
+          return Column(
+            children: [
+              ListenableBuilder(
+                listenable: UserData.instance,
+                builder: (context, _) {
+                  final learned = UserData.instance.learnedCount(signs);
+                  return Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: LinearProgressIndicator(
+                            value: learned / signs.length,
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Text('$learned / ${signs.length}'),
+                      ],
+                    ),
+                  );
+                },
+              ),
+              Expanded(
+                child: PageView.builder(
+                  controller: _pages,
+                  itemCount: signs.length,
+                  onPageChanged: (i) => setState(() => _index = i),
+                  itemBuilder: (context, i) => _LessonPage(sign: signs[i]),
+                ),
+              ),
+              SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        icon: const Icon(Icons.chevron_left),
+                        onPressed: _index == 0 ? null : () => _go(_index - 1),
+                      ),
+                      Expanded(child: Text('${_index + 1} of ${signs.length}', textAlign: TextAlign.center)),
+                      IconButton(
+                        icon: const Icon(Icons.chevron_right),
+                        onPressed: _index == signs.length - 1 ? null : () => _go(_index + 1),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _LessonPage extends StatelessWidget {
+  const _LessonPage({required this.sign});
+
+  final Sign sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset(sign.image)),
+        const SizedBox(height: 16),
+        Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(sign.label, style: theme.textTheme.displayMedium?.copyWith(fontWeight: FontWeight.bold)),
+                  Text('${sign.malay} · ${sign.english}', style: theme.textTheme.titleMedium),
+                ],
+              ),
+            ),
+            FavoriteButton(sign: sign),
+            IconButton.filledTonal(
+              icon: const Icon(Icons.volume_up),
+              onPressed: () => Speech.instance.speak(sign.spoken),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        ListenableBuilder(
+          listenable: UserData.instance,
+          builder: (context, _) {
+            final learned = UserData.instance.isLearned(sign);
+            return FilledButton.icon(
+              style: learned ? FilledButton.styleFrom(backgroundColor: Colors.green) : null,
+              icon: Icon(learned ? Icons.check_circle : Icons.back_hand_outlined),
+              label: Text(learned ? 'Learned — practise again' : 'Practise with camera'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute(builder: (_) => RecognizeScreen(target: sign)),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}

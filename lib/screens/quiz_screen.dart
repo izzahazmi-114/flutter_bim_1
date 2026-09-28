@@ -1,0 +1,378 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:flutter/material.dart';
+
+import '../models/sign.dart';
+import '../models/sign_mode.dart';
+import '../services/recognition_controller.dart';
+import '../services/sign_repository.dart';
+import '../services/user_data.dart';
+import '../widgets/recognition_camera.dart';
+
+enum QuizType { picture, camera }
+
+class QuizScreen extends StatefulWidget {
+  /// [mode] null = all categories (picture quiz only).
+  const QuizScreen({super.key, required this.type, this.mode})
+      : assert(type == QuizType.picture || mode != null);
+
+  final QuizType type;
+  final SignMode? mode;
+
+  static String quizId(QuizType type, SignMode? mode) => '${type.name}:${mode?.name ?? 'all'}';
+
+  static const pictureQuestions = 10;
+  static const cameraQuestions = 5;
+
+  @override
+  State<QuizScreen> createState() => _QuizScreenState();
+}
+
+class _QuizScreenState extends State<QuizScreen> {
+  final _random = Random();
+  List<Sign> _pool = [];
+  List<Sign> _questions = [];
+  final _results = <bool>[];
+  int _index = 0;
+
+  RecognitionController? _camera;
+  bool _cameraSolved = false;
+  bool _showHint = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final all = await SignRepository.instance.all();
+    final pool = widget.mode == null ? all : all.where((s) => s.mode == widget.mode).toList();
+    final n = widget.type == QuizType.picture ? QuizScreen.pictureQuestions : QuizScreen.cameraQuestions;
+    final questions = [...pool]..shuffle(_random);
+    if (widget.type == QuizType.camera) {
+      _camera = RecognitionController(mode: widget.mode!, onStable: _onCameraSign)..start();
+    }
+    setState(() {
+      _pool = pool;
+      _questions = questions.take(min(n, questions.length)).toList();
+    });
+  }
+
+  Sign get _current => _questions[_index];
+
+  void _answer(bool correct) {
+    _results.add(correct);
+    if (_results.length == _questions.length) {
+      _finish();
+    } else {
+      setState(() {
+        _index++;
+        _cameraSolved = false;
+        _showHint = false;
+      });
+      _camera?.reset();
+    }
+  }
+
+  void _onCameraSign(Sign? sign, _) {
+    if (sign == null || _cameraSolved || _questions.isEmpty) return;
+    if (sign.key == _current.key) {
+      setState(() => _cameraSolved = true);
+      UserData.instance.markLearned(sign);
+      Timer(const Duration(milliseconds: 1200), () {
+        if (mounted) _answer(true);
+      });
+    }
+  }
+
+  void _finish() {
+    final percent = (_results.where((r) => r).length * 100 / _results.length).round();
+    final newBest = UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
+    Navigator.of(context).pushReplacement(MaterialPageRoute(
+      builder: (_) => QuizResultScreen(
+        type: widget.type,
+        mode: widget.mode,
+        questions: _questions,
+        results: List.of(_results),
+        newBest: newBest,
+      ),
+    ));
+  }
+
+  @override
+  void dispose() {
+    _camera?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.type == QuizType.picture ? 'Picture quiz' : 'Camera quiz';
+    return Scaffold(
+      appBar: AppBar(title: Text('$title · ${widget.mode?.title ?? 'All'}')),
+      body: _questions.isEmpty
+          ? const Center(child: CircularProgressIndicator())
+          : Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: LinearProgressIndicator(
+                          value: _index / _questions.length,
+                          borderRadius: BorderRadius.circular(4),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Text('${_index + 1} / ${_questions.length}'),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: widget.type == QuizType.picture
+                      ? _PictureQuestion(
+                          key: ValueKey(_index),
+                          sign: _current,
+                          options: _optionsFor(_current),
+                          onAnswered: _answer,
+                        )
+                      : _buildCameraQuestion(context),
+                ),
+              ],
+            ),
+    );
+  }
+
+  /// Correct answer + 3 wrong ones from the same category (harder than mixing
+  /// letters with words).
+  List<Sign> _optionsFor(Sign sign) {
+    final wrong = _pool.where((s) => s.mode == sign.mode && s.key != sign.key).toList()..shuffle(Random(sign.key.hashCode + _index));
+    return [sign, ...wrong.take(3)]..shuffle(Random(sign.key.hashCode));
+  }
+
+  Widget _buildCameraQuestion(BuildContext context) {
+    final theme = Theme.of(context);
+    final sign = _current;
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Sign this:', style: theme.textTheme.bodyMedium),
+                    Text(sign.label, style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold)),
+                    Text(sign.english, style: theme.textTheme.titleMedium),
+                  ],
+                ),
+              ),
+              if (_showHint)
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(8),
+                  child: Image.asset(sign.image, width: 96, height: 72, fit: BoxFit.cover),
+                )
+              else
+                TextButton.icon(
+                  icon: const Icon(Icons.lightbulb_outline),
+                  label: const Text('Hint'),
+                  onPressed: () => setState(() => _showHint = true),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        Expanded(child: RecognitionCamera(controller: _camera!)),
+        ListenableBuilder(
+          listenable: _camera!,
+          builder: (context, _) {
+            final seen = _camera!.stable?.label;
+            return Card(
+              margin: const EdgeInsets.all(12),
+              color: _cameraSolved ? Colors.green.shade100 : null,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _cameraSolved
+                            ? 'Correct! ✓'
+                            : seen == null
+                                ? 'Show the sign to the camera…'
+                                : 'I see "$seen" — keep trying',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          color: _cameraSolved ? Colors.green.shade900 : null,
+                        ),
+                      ),
+                    ),
+                    TextButton(onPressed: _cameraSolved ? null : () => _answer(false), child: const Text('Skip')),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _PictureQuestion extends StatefulWidget {
+  const _PictureQuestion({super.key, required this.sign, required this.options, required this.onAnswered});
+
+  final Sign sign;
+  final List<Sign> options;
+  final ValueChanged<bool> onAnswered;
+
+  @override
+  State<_PictureQuestion> createState() => _PictureQuestionState();
+}
+
+class _PictureQuestionState extends State<_PictureQuestion> {
+  Sign? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Text('What does this sign mean?', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        // Keep the answers visible without scrolling.
+        ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.32),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(16),
+            child: Image.asset(widget.sign.image, fit: BoxFit.contain),
+          ),
+        ),
+        const SizedBox(height: 16),
+        for (final o in widget.options)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _OptionButton(
+              text: '${o.label} — ${o.english}',
+              state: _picked == null
+                  ? _OptionState.idle
+                  : o == widget.sign
+                      ? _OptionState.correct
+                      : o == _picked
+                          ? _OptionState.wrong
+                          : _OptionState.idle,
+              onTap: _picked != null ? null : () => setState(() => _picked = o),
+            ),
+          ),
+        if (_picked != null) ...[
+          const SizedBox(height: 8),
+          FilledButton(
+            onPressed: () => widget.onAnswered(_picked == widget.sign),
+            child: const Text('Next'),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+enum _OptionState { idle, correct, wrong }
+
+class _OptionButton extends StatelessWidget {
+  const _OptionButton({required this.text, required this.state, required this.onTap});
+
+  final String text;
+  final _OptionState state;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final (Color? bg, IconData? icon) = switch (state) {
+      _OptionState.correct => (Colors.green.shade100, Icons.check_circle),
+      _OptionState.wrong => (Colors.red.shade100, Icons.cancel),
+      _OptionState.idle => (null, null),
+    };
+    return OutlinedButton(
+      style: OutlinedButton.styleFrom(
+        backgroundColor: bg,
+        foregroundColor: bg != null ? Colors.black87 : null,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        alignment: Alignment.centerLeft,
+      ),
+      onPressed: onTap ?? () {},
+      child: Row(
+        children: [
+          Expanded(child: Text(text, style: const TextStyle(fontSize: 16))),
+          if (icon != null) Icon(icon, color: state == _OptionState.correct ? Colors.green : Colors.red),
+        ],
+      ),
+    );
+  }
+}
+
+class QuizResultScreen extends StatelessWidget {
+  const QuizResultScreen({
+    super.key,
+    required this.type,
+    required this.mode,
+    required this.questions,
+    required this.results,
+    required this.newBest,
+  });
+
+  final QuizType type;
+  final SignMode? mode;
+  final List<Sign> questions;
+  final List<bool> results;
+  final bool newBest;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final correct = results.where((r) => r).length;
+    final percent = (correct * 100 / results.length).round();
+    return Scaffold(
+      appBar: AppBar(title: const Text('Quiz result')),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          const SizedBox(height: 16),
+          Center(child: Text('$percent%', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold))),
+          Center(child: Text('$correct of ${results.length} correct', style: theme.textTheme.titleMedium)),
+          if (newBest)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: Center(child: Chip(avatar: Icon(Icons.emoji_events, color: Colors.amber), label: Text('New best score!'))),
+            ),
+          const SizedBox(height: 24),
+          for (var i = 0; i < questions.length; i++)
+            ListTile(
+              leading: ClipRRect(
+                borderRadius: BorderRadius.circular(6),
+                child: Image.asset(questions[i].image, width: 56, height: 42, fit: BoxFit.cover),
+              ),
+              title: Text(questions[i].label),
+              subtitle: Text(questions[i].english),
+              trailing: Icon(
+                results[i] ? Icons.check_circle : Icons.cancel,
+                color: results[i] ? Colors.green : Colors.red,
+              ),
+            ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pushReplacement(
+              MaterialPageRoute(builder: (_) => QuizScreen(type: type, mode: mode)),
+            ),
+            child: const Text('Try again'),
+          ),
+          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+        ],
+      ),
+    );
+  }
+}

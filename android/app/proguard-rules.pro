@@ -1,0 +1,11 @@
+# MediaPipe Tasks and LiteRT/TFLite use reflection and JNI; keep them intact in release builds.
+-keep class com.google.mediapipe.** { *; }
+-keep class com.google.protobuf.** { *; }
+-keep class org.tensorflow.** { *; }
+-keep class com.google.ai.edge.litert.** { *; }
+-dontwarn com.google.mediapipe.**
+-dontwarn com.google.protobuf.**
+-dontwarn org.tensorflow.**
+-dontwarn com.google.ai.edge.litert.**
+-dontwarn javax.annotation.**
+-dontwarn com.google.auto.value.**

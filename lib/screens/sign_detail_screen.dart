@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../models/sign.dart';
 import '../services/speech.dart';
+import '../services/user_data.dart';
+import '../widgets/sign_card.dart';
 import 'recognize_screen.dart';
 
 class SignDetailScreen extends StatelessWidget {
@@ -13,19 +15,28 @@ class SignDetailScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(sign.label)),
+      appBar: AppBar(title: Text(sign.label), actions: [FavoriteButton(sign: sign)]),
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Hero(tag: 'sign-${sign.mode.name}-${sign.label}', child: Image.asset(sign.image)),
+            child: Hero(tag: 'sign-${sign.key}', child: Image.asset(sign.image)),
           ),
           const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
                 child: Text(sign.label, style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold)),
+              ),
+              ListenableBuilder(
+                listenable: UserData.instance,
+                builder: (context, _) => UserData.instance.isLearned(sign)
+                    ? const Padding(
+                        padding: EdgeInsets.only(right: 8),
+                        child: Chip(avatar: Icon(Icons.check_circle, color: Colors.green), label: Text('Learned')),
+                      )
+                    : const SizedBox.shrink(),
               ),
               Chip(label: Text(sign.mode.title)),
             ],

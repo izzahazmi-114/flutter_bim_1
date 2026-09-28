@@ -21,10 +21,14 @@ class SignRepository {
     return _signs = list.map((e) => Sign.fromJson(e as Map<String, dynamic>)).toList();
   }
 
-  Future<Sign?> find(SignMode mode, String label) async {
+  Future<Sign?> find(SignMode mode, String label) => byKey('${mode.name}:$label');
+
+  Future<Sign?> byKey(String key) async {
     for (final s in await all()) {
-      if (s.mode == mode && s.label == label) return s;
+      if (s.key == key) return s;
     }
     return null;
   }
+
+  Future<List<Sign>> byMode(SignMode mode) async => (await all()).where((s) => s.mode == mode).toList();
 }
