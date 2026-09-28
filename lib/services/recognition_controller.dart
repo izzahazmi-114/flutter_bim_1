@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 import '../models/sign.dart';
@@ -34,6 +35,8 @@ class RecognitionController extends ChangeNotifier {
   Prediction? stable;
   Sign? stableSign;
   double fps = 0;
+  String? error;
+  int framesReceived = 0;
   DateTime? _lastFrameAt;
 
   Future<void> start() async {
@@ -42,8 +45,16 @@ class RecognitionController extends ChangeNotifier {
     permission = status;
     notifyListeners();
     if (!status.isGranted) return;
-    await _classifierFor(_mode);
-    _sub ??= HandTracker.frames.listen(_onFrame);
+    try {
+      await _classifierFor(_mode);
+    } catch (e) {
+      error = 'Could not load sign model: $e';
+      notifyListeners();
+    }
+    _sub ??= HandTracker.frames.listen(_onFrame, onError: (Object e) {
+      error = e is PlatformException ? (e.message ?? e.code) : '$e';
+      notifyListeners();
+    });
   }
 
   Future<SignClassifier> _classifierFor(SignMode mode) async =>
@@ -84,6 +95,8 @@ class RecognitionController extends ChangeNotifier {
     }
     _lastFrameAt = now;
     frame = f;
+    framesReceived++;
+    error = null;
 
     if (s?.label != stable?.label) {
       _setStable(s);

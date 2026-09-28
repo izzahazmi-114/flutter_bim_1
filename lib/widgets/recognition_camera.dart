@@ -19,11 +19,30 @@ class RecognitionCamera extends StatelessWidget {
         final permission = controller.permission;
         if (permission == null) return const Center(child: CircularProgressIndicator());
         if (!permission.isGranted) return _PermissionMessage(onRetry: controller.start);
-        return Center(
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
-            child: HandCameraView(frontCamera: controller.frontCamera, frame: controller.frame),
-          ),
+        return Stack(
+          children: [
+            Center(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: HandCameraView(frontCamera: controller.frontCamera, frame: controller.frame),
+              ),
+            ),
+            // Diagnostics: shows whether frames arrive from the native side.
+            Positioned(
+              left: 8,
+              top: 8,
+              right: 8,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                color: controller.error != null ? Colors.red.withValues(alpha: 0.85) : Colors.black54,
+                child: Text(
+                  controller.error ??
+                      'frames: ${controller.framesReceived} · hands: ${controller.frame?.hands.length ?? 0}',
+                  style: const TextStyle(color: Colors.white, fontSize: 12),
+                ),
+              ),
+            ),
+          ],
         );
       },
     );

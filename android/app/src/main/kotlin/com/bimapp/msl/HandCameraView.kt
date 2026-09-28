@@ -61,8 +61,11 @@ class HandCameraView(
     }
     private val analysisExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private var cameraProvider: ProcessCameraProvider? = null
+    private var preview: Preview? = null
+    private var analysis: ImageAnalysis? = null
     private var landmarker: HandLandmarker? = null
     @Volatile private var disposed = false
+    private var reportedNoModel = false
 
     // Size of the image handed to MediaPipe, keyed by its timestamp.
     @Volatile private var frameWidth = 0
@@ -74,8 +77,12 @@ class HandCameraView(
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
             if (disposed) return@addListener
-            cameraProvider = future.get()
-            bindCamera()
+            try {
+                cameraProvider = future.get()
+                bindCamera()
+            } catch (t: Throwable) {
+                HandEvents.error("Could not start camera: ${t.message}")
+            }
         }, ContextCompat.getMainExecutor(context))
     }
 
@@ -96,8 +103,8 @@ class HandCameraView(
                 .setErrorListener { e -> HandEvents.error(e.message ?: "HandLandmarker error") }
                 .build()
             landmarker = HandLandmarker.createFromOptions(context, options)
-        } catch (e: Exception) {
-            HandEvents.error("Could not load hand model: ${e.message}")
+        } catch (e: Throwable) {
+            HandEvents.error("Could not load hand model: ${e.javaClass.simpleName}: ${e.message}")
         }
     }
 
@@ -124,33 +131,53 @@ class HandCameraView(
 
         val camera = if (frontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
         try {
-            provider.unbindAll()
+            this.preview = preview
+            this.analysis = analysis
             provider.bindToLifecycle(lifecycleOwner, camera, preview, analysis)
-        } catch (e: Exception) {
+        } catch (e: Throwable) {
             HandEvents.error("Could not open camera: ${e.message}")
         }
     }
 
     private fun analyze(image: ImageProxy) {
-        val detector = landmarker
-        if (detector == null || disposed) {
-            image.close()
-            return
+        // Anything thrown on this camera thread would kill the whole app, so report it instead.
+        try {
+            val detector = landmarker
+            if (detector == null || disposed) {
+                image.close()
+                if (!disposed && !reportedNoModel) {
+                    reportedNoModel = true
+                    HandEvents.error("Hand model not loaded yet")
+                }
+                return
+            }
+            val bitmap = image.use { proxy ->
+                val raw = proxy.toBitmap()
+                val rotation = proxy.imageInfo.rotationDegrees
+                if (rotation == 0) raw
+                else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
+            }
+            // MediaPipe requires strictly increasing timestamps.
+            val now = maxOf(SystemClock.uptimeMillis(), frameStartedAt + 1)
+            frameWidth = bitmap.width
+            frameHeight = bitmap.height
+            frameStartedAt = now
+            detector.detectAsync(BitmapImageBuilder(bitmap).build(), now)
+        } catch (t: Throwable) {
+            HandEvents.error("Frame analysis failed: ${t.javaClass.simpleName}: ${t.message}")
         }
-        val bitmap = image.use { proxy ->
-            val raw = proxy.toBitmap()
-            val rotation = proxy.imageInfo.rotationDegrees
-            if (rotation == 0) raw
-            else Bitmap.createBitmap(raw, 0, 0, raw.width, raw.height, Matrix().apply { postRotate(rotation.toFloat()) }, true)
-        }
-        frameWidth = bitmap.width
-        frameHeight = bitmap.height
-        frameStartedAt = SystemClock.uptimeMillis()
-        detector.detectAsync(BitmapImageBuilder(bitmap).build(), frameStartedAt)
     }
 
     private fun onResult(result: HandLandmarkerResult) {
         if (disposed) return
+        try {
+            sendResult(result)
+        } catch (t: Throwable) {
+            HandEvents.error("Result handling failed: ${t.javaClass.simpleName}: ${t.message}")
+        }
+    }
+
+    private fun sendResult(result: HandLandmarkerResult) {
         val hands = result.landmarks().mapIndexed { i, lms ->
             val flat = FloatArray(63)
             lms.forEachIndexed { j, p ->
@@ -179,10 +206,16 @@ class HandCameraView(
     override fun getView(): View = previewView
 
     override fun dispose() {
+        if (disposed) return
         disposed = true
-        cameraProvider?.unbindAll()
+        analysis?.clearAnalyzer()
+        // Only unbind our own use cases: a new camera view may already be bound.
+        cameraProvider?.unbind(*listOfNotNull(preview, analysis).toTypedArray())
         analysisExecutor.execute {
-            landmarker?.close()
+            try {
+                landmarker?.close()
+            } catch (_: Throwable) {
+            }
             landmarker = null
         }
         analysisExecutor.shutdown()

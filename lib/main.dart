@@ -6,6 +6,7 @@ import 'screens/dictionary_screen.dart';
 import 'screens/learn_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recognize_screen.dart';
+import 'services/crash_report.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
 
@@ -31,7 +32,10 @@ class BimApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         themeMode: AppSettings.instance.themeMode,
         theme: ThemeData(colorSchemeSeed: seed),
-        darkTheme: ThemeData(colorSchemeSeed: seed, brightness: Brightness.dark),
+        darkTheme: ThemeData(
+          colorSchemeSeed: seed,
+          brightness: Brightness.dark,
+        ),
         home: const HomeShell(),
       ),
     );
@@ -47,26 +51,63 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
+  bool _checkedCrash = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkCrash();
+  }
+
+  /// If the app crashed last time, show the report and open on the Dictionary
+  /// (not the camera), so a camera crash can't hide its own report.
+  Future<void> _checkCrash() async {
+    var crashed = false;
+    await CrashReport.showIfAny(context).then((shown) => crashed = shown);
+    if (!mounted) return;
+    setState(() {
+      _checkedCrash = true;
+      if (crashed) _tab = 1;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // Not an IndexedStack on purpose: leaving the Recognize tab disposes the
       // camera so it doesn't keep running in the background.
-      body: switch (_tab) {
-        0 => const RecognizeScreen(),
-        1 => const DictionaryScreen(),
-        2 => const LearnScreen(),
-        _ => const ProfileScreen(),
-      },
+      body: !_checkedCrash
+          ? const SizedBox.shrink()
+          : switch (_tab) {
+              0 => const RecognizeScreen(),
+              1 => const DictionaryScreen(),
+              2 => const LearnScreen(),
+              _ => const ProfileScreen(),
+            },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.back_hand_outlined), selectedIcon: Icon(Icons.back_hand), label: 'Recognize'),
-          NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Dictionary'),
-          NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school), label: 'Learn'),
-          NavigationDestination(icon: Icon(Icons.person_outline), selectedIcon: Icon(Icons.person), label: 'Profile'),
+          NavigationDestination(
+            icon: Icon(Icons.back_hand_outlined),
+            selectedIcon: Icon(Icons.back_hand),
+            label: 'Recognize',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.menu_book_outlined),
+            selectedIcon: Icon(Icons.menu_book),
+            label: 'Dictionary',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.school_outlined),
+            selectedIcon: Icon(Icons.school),
+            label: 'Learn',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'Profile',
+          ),
         ],
       ),
     );
