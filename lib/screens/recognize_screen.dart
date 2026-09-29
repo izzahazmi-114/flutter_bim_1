@@ -8,6 +8,7 @@ import '../models/sign_mode.dart';
 import '../services/app_settings.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
+import '../theme/app_theme.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_card.dart';
 import '../widgets/sign_image.dart';
@@ -96,6 +97,11 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
               builder: (context, mode) => Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SegmentedButton<SignMode>(
+                  showSelectedIcon: false,
+                  style: SegmentedButton.styleFrom(
+                    selectedBackgroundColor: FeatureColors.of(context).recognize,
+                    selectedForegroundColor: Colors.white,
+                  ),
                   segments: [for (final m in SignMode.values) ButtonSegment(value: m, label: Text(m.title))],
                   selected: {mode},
                   onSelectionChanged: (s) => _cubit.setMode(s.first),
@@ -182,9 +188,10 @@ class _ResultPanel extends StatelessWidget {
       subtitle = sign == null ? '' : '${sign.malay} · ${sign.english}';
     }
 
+    final blue = FeatureColors.of(context).recognize;
     return Card(
-      margin: const EdgeInsets.all(12),
-      color: correct ? Colors.green.shade100 : null,
+      margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+      color: correct ? FeatureColors.of(context).learnSoft : null,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
         child: Column(
@@ -200,13 +207,13 @@ class _ResultPanel extends StatelessWidget {
                       Text(
                         headline,
                         style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: correct ? Colors.green.shade900 : null,
+                          fontWeight: FontWeight.w800,
+                          color: correct ? const Color(0xFF0F766E) : blue,
                         ),
                       ),
                       Text(
                         correct ? 'Correct! ✓  Marked as learned' : subtitle,
-                        style: theme.textTheme.bodyLarge?.copyWith(color: correct ? Colors.green.shade900 : null),
+                        style: theme.textTheme.bodyLarge?.copyWith(color: correct ? const Color(0xFF0F766E) : null),
                       ),
                     ],
                   ),
@@ -261,7 +268,7 @@ class _ConfidenceBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final confidence = context.select((FrameCubit c) => c.state.confidence);
-    return LinearProgressIndicator(value: confidence ?? 0, borderRadius: BorderRadius.circular(4));
+    return LinearProgressIndicator(value: confidence ?? 0);
   }
 }
 

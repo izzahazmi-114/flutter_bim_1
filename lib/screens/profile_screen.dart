@@ -5,6 +5,8 @@ import '../services/app_settings.dart';
 import '../services/sign_repository.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
+import '../theme/app_theme.dart';
+import '../widgets/brand.dart';
 import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
 import 'history_screen.dart';
@@ -24,12 +26,7 @@ class ProfileScreen extends StatelessWidget {
         listenable: Listenable.merge([settings, data]),
         builder: (context, _) => ListView(
           children: [
-            const ListTile(
-              contentPadding: EdgeInsets.fromLTRB(16, 8, 16, 8),
-              leading: CircleAvatar(radius: 24, child: Icon(Icons.person)),
-              title: Text('Guest'),
-              subtitle: Text('Your progress is saved on this phone'),
-            ),
+            const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: _ProfileHeader()),
             FutureBuilder<List<Sign>>(
               future: SignRepository.instance.all(),
               builder: (context, snap) {
@@ -38,9 +35,9 @@ class ProfileScreen extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(horizontal: 12),
                   child: Row(
                     children: [
-                      _Stat(value: '${data.learnedCount(all)}/${all.length}', label: 'Learned'),
-                      _Stat(value: '${data.favorites.length}', label: 'Favorites'),
-                      _Stat(value: '${data.history.length}', label: 'Recognised'),
+                      _Stat(value: '${data.learnedCount(all)}/${all.length}', label: 'Learned', color: BimColors.teal),
+                      _Stat(value: '${data.favorites.length}', label: 'Favorites', color: const Color(0xFFCA8A04)),
+                      _Stat(value: '${data.history.length}', label: 'Recognised', color: theme.colorScheme.primary),
                     ],
                   ),
                 );
@@ -130,11 +127,13 @@ class ProfileScreen extends StatelessWidget {
               icon: Icon(Icons.info_outline),
               applicationName: 'BIM Sign',
               applicationVersion: '1.0.0',
+              applicationIcon: BrandMark(size: 48),
               aboutBoxChildren: [
                 Text('Malaysian Sign Language (BIM/MSL) recognition and learning app.\n\n'
                     'Sign images and training data: "Malaysian Sign Language (MSL) Image Dataset" '
                     'by Pradeep Isawasan / Atikah Zolkefly, Kaggle, licensed CC BY-SA 4.0.\n\n'
-                    'Hand tracking: Google MediaPipe.'),
+                    'Hand tracking: Google MediaPipe.\n\n'
+                    '$bimTagline'),
               ],
             ),
             const SizedBox(height: 16),
@@ -159,10 +158,11 @@ class _Header extends StatelessWidget {
 }
 
 class _Stat extends StatelessWidget {
-  const _Stat({required this.value, required this.label});
+  const _Stat({required this.value, required this.label, required this.color});
 
   final String value;
   final String label;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
@@ -173,10 +173,55 @@ class _Stat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 12),
           child: Column(
             children: [
-              Text(value, style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold)),
+              Text(value, style: theme.textTheme.titleLarge?.copyWith(color: color)),
               Text(label, style: theme.textTheme.bodySmall),
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Brand mark, guest name and the app tagline on a soft blue card.
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return RepaintBoundary(
+      child: Container(
+        padding: const EdgeInsets.all(18),
+        decoration: BoxDecoration(
+          color: FeatureColors.of(context).profileSoft,
+          borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+        ),
+        child: Row(
+          children: [
+            const BrandMark(size: 60),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Hi, Guest', style: theme.textTheme.headlineSmall),
+                  const SizedBox(height: 2),
+                  Text(
+                    bimTagline,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  Text(
+                    'Your progress is saved on this phone',
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );

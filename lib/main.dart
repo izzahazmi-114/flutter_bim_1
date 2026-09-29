@@ -11,6 +11,7 @@ import 'screens/recognize_screen.dart';
 import 'services/crash_report.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
+import 'theme/app_theme.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,18 +28,14 @@ class BimApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const seed = Color(0xFF1E4FA0);
     return ListenableBuilder(
       listenable: AppSettings.instance,
       builder: (context, _) => MaterialApp(
         title: 'BIM Sign',
         debugShowCheckedModeBanner: false,
         themeMode: AppSettings.instance.themeMode,
-        theme: ThemeData(colorSchemeSeed: seed),
-        darkTheme: ThemeData(
-          colorSchemeSeed: seed,
-          brightness: Brightness.dark,
-        ),
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
         home: const HomeShell(),
       ),
     );
@@ -89,26 +86,33 @@ class _HomeShellState extends State<HomeShell> {
             },
       bottomNavigationBar: NavigationBar(
         selectedIndex: _tab,
+        // Each section has its own colour: Recognize blue, Dictionary yellow, Learn teal.
+        indicatorColor: switch (_tab) {
+          0 => FeatureColors.of(context).recognizeSoft,
+          1 => FeatureColors.of(context).dictionarySoft,
+          2 => FeatureColors.of(context).learnSoft,
+          _ => FeatureColors.of(context).profileSoft,
+        },
         onDestinationSelected: (i) => setState(() => _tab = i),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.back_hand_outlined),
-            selectedIcon: Icon(Icons.back_hand),
+            selectedIcon: Icon(Icons.back_hand_rounded),
             label: 'Recognize',
           ),
           NavigationDestination(
             icon: Icon(Icons.menu_book_outlined),
-            selectedIcon: Icon(Icons.menu_book),
+            selectedIcon: Icon(Icons.menu_book_rounded),
             label: 'Dictionary',
           ),
           NavigationDestination(
             icon: Icon(Icons.school_outlined),
-            selectedIcon: Icon(Icons.school),
+            selectedIcon: Icon(Icons.school_rounded),
             label: 'Learn',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
+            selectedIcon: Icon(Icons.person_rounded),
             label: 'Profile',
           ),
         ],
