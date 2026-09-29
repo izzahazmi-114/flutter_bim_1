@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/sign.dart';
 import '../screens/sign_detail_screen.dart';
 import '../services/user_data.dart';
+import 'sign_image.dart';
 
 /// Grid tile for a sign: image, label, meaning, and learned/favorite badges.
 class SignCard extends StatelessWidget {
@@ -25,7 +26,7 @@ class SignCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  Hero(tag: 'sign-${sign.key}', child: Image.asset(sign.image, fit: BoxFit.cover)),
+                  Hero(tag: 'sign-${sign.key}', child: SignImage(sign, fit: BoxFit.cover)),
                   ListenableBuilder(
                     listenable: data,
                     builder: (context, _) => Positioned(

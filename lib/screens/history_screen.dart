@@ -4,6 +4,7 @@ import '../models/sign.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import 'sign_detail_screen.dart';
+import '../widgets/sign_image.dart';
 
 class HistoryScreen extends StatelessWidget {
   const HistoryScreen({super.key});
@@ -79,7 +80,7 @@ class HistoryScreen extends StatelessWidget {
                         child: ListTile(
                           leading: ClipRRect(
                             borderRadius: BorderRadius.circular(6),
-                            child: Image.asset(sign.image, width: 56, height: 42, fit: BoxFit.cover),
+                            child: SignImage(sign, width: 56, height: 42, fit: BoxFit.cover),
                           ),
                           title: Text(sign.label),
                           subtitle: Text('${sign.english} · ${(e.confidence * 100).round()}% sure'),

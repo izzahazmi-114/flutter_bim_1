@@ -5,6 +5,7 @@ import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../widgets/sign_card.dart';
 import 'recognize_screen.dart';
+import '../widgets/sign_image.dart';
 
 class SignDetailScreen extends StatelessWidget {
   const SignDetailScreen({super.key, required this.sign});
@@ -21,7 +22,7 @@ class SignDetailScreen extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(16),
-            child: Hero(tag: 'sign-${sign.key}', child: Image.asset(sign.image)),
+            child: Hero(tag: 'sign-${sign.key}', child: SignImage(sign)),
           ),
           const SizedBox(height: 16),
           Row(
@@ -59,9 +60,12 @@ class SignDetailScreen extends StatelessWidget {
                 child: FilledButton.icon(
                   icon: const Icon(Icons.back_hand_outlined),
                   label: const Text('Practise'),
-                  onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute(builder: (_) => RecognizeScreen(target: sign)),
-                  ),
+                  // The camera model can't detect signs added after training.
+                  onPressed: !sign.recognizable
+                      ? null
+                      : () => Navigator.of(context).push(
+                            MaterialPageRoute(builder: (_) => RecognizeScreen(target: sign)),
+                          ),
                 ),
               ),
             ],

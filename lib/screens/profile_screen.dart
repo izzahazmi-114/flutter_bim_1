@@ -5,6 +5,7 @@ import '../services/app_settings.dart';
 import '../services/sign_repository.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
+import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
 import 'history_screen.dart';
 
@@ -57,6 +58,12 @@ class ProfileScreen extends StatelessWidget {
               title: const Text('Recognition history'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const HistoryScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.admin_panel_settings_outlined),
+              title: const Text('Admin'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AdminScreen())),
             ),
             const Divider(),
             _Header('Settings', theme),

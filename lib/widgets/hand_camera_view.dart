@@ -1,38 +1,50 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../cubits/frame_cubit.dart';
 import '../services/hand_tracker.dart';
 
 /// Native camera preview (CameraX + MediaPipe, see HandCameraView.kt) with the
-/// detected hand skeleton drawn on top.
+/// detected hand skeleton drawn on top. Reads frames from the [FrameCubit] in
+/// context; only the overlay repaints per frame, never the platform view.
 class HandCameraView extends StatelessWidget {
-  const HandCameraView({super.key, required this.frontCamera, this.frame});
+  const HandCameraView({super.key, required this.frontCamera});
 
   final bool frontCamera;
-  final HandFrame? frame;
 
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const Center(child: Text('Camera recognition is only available on Android for now.'));
     }
+    final color = Theme.of(context).colorScheme.primary;
     // The preview uses FIT_CENTER with the same aspect ratio as the analysed
     // image, so landmark coordinates map 1:1 onto this box.
-    final aspect = frame != null ? frame!.width / frame!.height : 3 / 4;
-    return AspectRatio(
-      aspectRatio: aspect,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AndroidView(
-            key: ValueKey(frontCamera),
-            viewType: 'bim/camera_view',
-            creationParams: {'front': frontCamera},
-            creationParamsCodec: const StandardMessageCodec(),
-          ),
-          CustomPaint(painter: HandOverlayPainter(frame, Theme.of(context).colorScheme.primary)),
-        ],
+    return BlocSelector<FrameCubit, FrameState, double>(
+      selector: (s) => s.frame != null ? s.frame!.width / s.frame!.height : 3 / 4,
+      builder: (context, aspect) => AspectRatio(
+        aspectRatio: aspect,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            RepaintBoundary(
+              child: AndroidView(
+                key: ValueKey(frontCamera),
+                viewType: 'bim/camera_view',
+                creationParams: {'front': frontCamera},
+                creationParamsCodec: const StandardMessageCodec(),
+              ),
+            ),
+            RepaintBoundary(
+              child: BlocBuilder<FrameCubit, FrameState>(
+                buildWhen: (p, c) => p.frame != c.frame,
+                builder: (context, s) => CustomPaint(painter: HandOverlayPainter(s.frame, color)),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

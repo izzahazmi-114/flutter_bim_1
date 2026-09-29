@@ -7,14 +7,15 @@
     "MINUM",
     "SALAH",
     "SAYA",
+    "SAYA SAYANG AWAK",
     "TOLONG"
   ],
-  "n_images_with_hand": 3497,
+  "n_images_with_hand": 3797,
   "cross_signer_v1_to_v2": {
-    "accuracy": 0.9242282507015903,
-    "precision": 0.9409034633334338,
-    "recall": 0.915303556819927,
-    "f1": 0.9175511013736939
+    "accuracy": 0.9232927970065482,
+    "precision": 0.9397233043153429,
+    "recall": 0.9139228966048364,
+    "f1": 0.9142599118063867
   },
-  "tflite_bytes": 69720
+  "tflite_bytes": 69980
 }

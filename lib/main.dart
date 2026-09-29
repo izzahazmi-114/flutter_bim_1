@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'config/supabase_config.dart';
 import 'screens/dictionary_screen.dart';
 import 'screens/learn_screen.dart';
 import 'screens/profile_screen.dart';
@@ -13,6 +15,7 @@ import 'services/user_data.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  await Supabase.initialize(url: SupabaseConfig.url, publishableKey: SupabaseConfig.anonKey);
   final prefs = await SharedPreferences.getInstance();
   await AppSettings.instance.init(prefs);
   await UserData.instance.init(prefs);

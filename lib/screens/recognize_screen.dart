@@ -1,13 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../cubits/frame_cubit.dart';
+import '../cubits/recognition_cubit.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/app_settings.dart';
-import '../services/recognition_controller.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_card.dart';
+import '../widgets/sign_image.dart';
 
 /// Real-time MSL recognition. With [target] set it becomes a practice screen
 /// that tells the user when they sign that target correctly (and marks it as
@@ -23,46 +26,57 @@ class RecognizeScreen extends StatefulWidget {
 }
 
 class _RecognizeScreenState extends State<RecognizeScreen> {
-  late final _controller = RecognitionController(
-    mode: widget.target?.mode ?? widget.initialMode,
-    onStable: _onStable,
-  );
+  late final _cubit = RecognitionCubit(mode: widget.target?.mode ?? widget.initialMode);
   String _text = '';
 
   @override
   void initState() {
     super.initState();
-    _controller.start();
+    _cubit.start();
   }
 
-  void _onStable(Sign? sign, _) {
-    if (sign == null) return;
+  void _onStable(Sign sign) {
     final target = widget.target;
     if (target != null) {
       if (sign.key == target.key) UserData.instance.markLearned(sign);
     } else if (AppSettings.instance.saveHistory) {
-      UserData.instance.addHistory(sign, _controller.stable?.confidence ?? 0);
+      UserData.instance.addHistory(sign, _cubit.frames.state.confidence ?? 0);
     }
   }
 
   void _append() {
-    final label = _controller.stable?.label;
+    final state = _cubit.state;
+    final label = state.stableLabel;
     if (label == null) return;
     setState(() {
-      final joiner = _text.isEmpty || _controller.mode == SignMode.alphabet ? '' : ' ';
-      _text = '$_text$joiner${_controller.stableSign?.malay ?? label}';
+      final joiner = _text.isEmpty || state.mode == SignMode.alphabet ? '' : ' ';
+      _text = '$_text$joiner${state.stableSign?.malay ?? label}';
     });
   }
 
   @override
   void dispose() {
-    _controller.dispose();
+    _cubit.close();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final target = widget.target;
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: _cubit),
+        BlocProvider.value(value: _cubit.frames),
+      ],
+      child: BlocListener<RecognitionCubit, RecognitionState>(
+        listenWhen: (p, c) => c.stableSign != null && p.stableSign != c.stableSign,
+        listener: (context, state) => _onStable(state.stableSign!),
+        child: _buildScaffold(target),
+      ),
+    );
+  }
+
+  Widget _buildScaffold(Sign? target) {
     return Scaffold(
       appBar: AppBar(
         title: Text(target == null ? 'Recognize' : 'Practise: ${target.label}'),
@@ -70,38 +84,34 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
           IconButton(
             tooltip: 'Switch camera',
             icon: const Icon(Icons.cameraswitch_outlined),
-            onPressed: _controller.switchCamera,
+            onPressed: _cubit.switchCamera,
           ),
         ],
       ),
       body: Column(
         children: [
           if (target == null)
-            ListenableBuilder(
-              listenable: _controller,
-              builder: (context, _) => Padding(
+            BlocSelector<RecognitionCubit, RecognitionState, SignMode>(
+              selector: (s) => s.mode,
+              builder: (context, mode) => Padding(
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SegmentedButton<SignMode>(
                   segments: [for (final m in SignMode.values) ButtonSegment(value: m, label: Text(m.title))],
-                  selected: {_controller.mode},
-                  onSelectionChanged: (s) => _controller.setMode(s.first),
+                  selected: {mode},
+                  onSelectionChanged: (s) => _cubit.setMode(s.first),
                 ),
               ),
             ),
           if (target != null) _TargetBanner(target: target),
-          Expanded(child: RecognitionCamera(controller: _controller)),
-          ListenableBuilder(
-            listenable: _controller,
-            builder: (context, _) => _ResultPanel(
-              controller: _controller,
-              target: target,
-              text: target == null ? _text : null,
-              onAppend: _append,
-              onBackspace: () => setState(() {
-                if (_text.isNotEmpty) _text = _text.substring(0, _text.length - 1);
-              }),
-              onClear: () => setState(() => _text = ''),
-            ),
+          const Expanded(child: RecognitionCamera()),
+          _ResultPanel(
+            target: target,
+            text: target == null ? _text : null,
+            onAppend: _append,
+            onBackspace: () => setState(() {
+              if (_text.isNotEmpty) _text = _text.substring(0, _text.length - 1);
+            }),
+            onClear: () => setState(() => _text = ''),
           ),
         ],
       ),
@@ -122,10 +132,12 @@ class _TargetBanner extends StatelessWidget {
         children: [
           ClipRRect(
             borderRadius: BorderRadius.circular(8),
-            child: Image.asset(target.image, width: 64, height: 48, fit: BoxFit.cover),
+            child: SignImage(target, width: 64, height: 48, fit: BoxFit.cover),
           ),
           const SizedBox(width: 12),
-          Expanded(child: Text('Sign "${target.label}" (${target.english})', style: Theme.of(context).textTheme.titleMedium)),
+          Expanded(
+            child: Text('Sign "${target.label}" (${target.english})', style: Theme.of(context).textTheme.titleMedium),
+          ),
         ],
       ),
     );
@@ -134,7 +146,6 @@ class _TargetBanner extends StatelessWidget {
 
 class _ResultPanel extends StatelessWidget {
   const _ResultPanel({
-    required this.controller,
     required this.target,
     required this.text,
     required this.onAppend,
@@ -142,7 +153,6 @@ class _ResultPanel extends StatelessWidget {
     required this.onClear,
   });
 
-  final RecognitionController controller;
   final Sign? target;
   final String? text;
   final VoidCallback onAppend;
@@ -152,11 +162,12 @@ class _ResultPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final frame = controller.frame;
-    final stable = controller.stable;
-    final sign = controller.stableSign;
-    final hasHand = frame?.primaryHand != null;
-    final correct = target != null && stable?.label == target!.label;
+    // Rebuilds only when the stable sign changes or a hand appears/disappears.
+    final state = context.watch<RecognitionCubit>().state;
+    final hasHand = context.select((FrameCubit c) => c.state.frame?.primaryHand != null);
+    final stable = state.stableLabel;
+    final sign = state.stableSign;
+    final correct = target != null && stable == target!.label;
 
     final String headline;
     final String subtitle;
@@ -167,7 +178,7 @@ class _ResultPanel extends StatelessWidget {
       headline = '…';
       subtitle = 'Hold the sign steady';
     } else {
-      headline = stable.label;
+      headline = stable;
       subtitle = sign == null ? '' : '${sign.malay} · ${sign.english}';
     }
 
@@ -205,7 +216,7 @@ class _ResultPanel extends StatelessWidget {
                   tooltip: 'Speak',
                   iconSize: 28,
                   icon: const Icon(Icons.volume_up),
-                  onPressed: stable == null ? null : () => Speech.instance.speak(sign?.spoken ?? stable.label),
+                  onPressed: stable == null ? null : () => Speech.instance.speak(sign?.spoken ?? stable),
                 ),
                 if (text != null)
                   IconButton.filled(
@@ -216,10 +227,7 @@ class _ResultPanel extends StatelessWidget {
                   ),
               ],
             ),
-            if (stable != null) ...[
-              const SizedBox(height: 8),
-              LinearProgressIndicator(value: stable.confidence, borderRadius: BorderRadius.circular(4)),
-            ],
+            if (stable != null) ...[const SizedBox(height: 8), const _ConfidenceBar()],
             if (text != null) ...[
               const Divider(height: 20),
               Row(
@@ -238,14 +246,38 @@ class _ResultPanel extends StatelessWidget {
                 ],
               ),
             ],
-            if (frame != null)
-              Text(
-                'Hand tracking ${frame.inferenceMs} ms · ${controller.fps.toStringAsFixed(0)} FPS',
-                style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
-              ),
+            const _TrackingStats(),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Per-frame: confidence of the stable prediction.
+class _ConfidenceBar extends StatelessWidget {
+  const _ConfidenceBar();
+
+  @override
+  Widget build(BuildContext context) {
+    final confidence = context.select((FrameCubit c) => c.state.confidence);
+    return LinearProgressIndicator(value: confidence ?? 0, borderRadius: BorderRadius.circular(4));
+  }
+}
+
+/// Per-frame: hand-tracking latency and FPS.
+class _TrackingStats extends StatelessWidget {
+  const _TrackingStats();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final f = context.watch<FrameCubit>().state;
+    final frame = f.frame;
+    if (frame == null) return const SizedBox.shrink();
+    return Text(
+      'Hand tracking ${frame.inferenceMs} ms · ${f.fps.toStringAsFixed(0)} FPS',
+      style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
     );
   }
 }

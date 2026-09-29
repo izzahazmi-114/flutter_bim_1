@@ -7,6 +7,7 @@ import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../widgets/sign_card.dart';
 import 'recognize_screen.dart';
+import '../widgets/sign_image.dart';
 
 /// Step through every sign of a category: look, listen, then practise with
 /// the camera. A correct practise marks the sign as learned.
@@ -110,7 +111,7 @@ class _LessonPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: Image.asset(sign.image)),
+        ClipRRect(borderRadius: BorderRadius.circular(16), child: SignImage(sign)),
         const SizedBox(height: 16),
         Row(
           children: [
@@ -135,6 +136,13 @@ class _LessonPage extends StatelessWidget {
           listenable: UserData.instance,
           builder: (context, _) {
             final learned = UserData.instance.isLearned(sign);
+            if (!sign.recognizable) {
+              return FilledButton.icon(
+                icon: const Icon(Icons.back_hand_outlined),
+                label: const Text('Camera practice coming soon'),
+                onPressed: null,
+              );
+            }
             return FilledButton.icon(
               style: learned ? FilledButton.styleFrom(backgroundColor: Colors.green) : null,
               icon: Icon(learned ? Icons.check_circle : Icons.back_hand_outlined),

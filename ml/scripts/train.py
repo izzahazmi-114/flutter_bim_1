@@ -2,7 +2,9 @@
 
 Evaluation protocol (honest, cross-signer):
     train on V1 (signer A)  ->  test on V2 (signer B, different room/camera)
-Then the final model shipped to the app is retrained on V1 + V2.
+Then the final model shipped to the app is retrained on V1 + V2, plus any
+samples recorded in the app (app_samples.csv, from fetch_app_samples.py) and
+labelled videos (video_samples.csv, from labelstudio_to_samples.py).
 
 Usage:
     ml/.venv/bin/python ml/scripts/train.py --category alphabet   # alphabet | number | word | all
@@ -24,6 +26,10 @@ from sklearn.model_selection import train_test_split
 
 ML = Path(__file__).resolve().parents[1]
 CSV = ML / "data" / "processed" / "landmarks.csv"
+EXTRA_CSVS = [
+    ML / "data" / "processed" / "app_samples.csv",    # from fetch_app_samples.py
+    ML / "data" / "processed" / "video_samples.csv",  # from labelstudio_to_samples.py
+]
 OUT = ML / "models"
 SEED = 42
 
@@ -63,6 +69,11 @@ def primary_hand(row):
 
 def load(category):
     df = pd.read_csv(CSV)
+    for extra in EXTRA_CSVS:
+        if extra.exists():
+            more = pd.read_csv(extra)
+            print(f"+ {len(more)} samples from {extra.name}")
+            df = pd.concat([df, more], ignore_index=True)
     if category != "all":
         df = df[df.category == category]
     n_all = len(df)
@@ -135,7 +146,8 @@ def main():
     out_dir = OUT / args.category
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    # 1) Cross-signer evaluation: train V1 -> test V2
+    # 1) Cross-signer evaluation: train V1 -> test V2 (app and video samples
+    #    are only used for the final model below)
     tr, te = (df.version == "v1").to_numpy(), (df.version == "v2").to_numpy()
     model = fit(X[tr], y[tr], len(labels))
     pred = model.predict(X[te], verbose=0).argmax(1)
