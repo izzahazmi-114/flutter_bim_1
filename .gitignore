@@ -54,3 +54,6 @@ ml/data/processed/
 .ipynb_checkpoints/
 __pycache__/
 ml/models/*/saved_model/
+
+# Label Studio: generated tasks/config and exports (contain local paths)
+ml/label_studio/
