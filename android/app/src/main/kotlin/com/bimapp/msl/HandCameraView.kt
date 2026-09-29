@@ -4,6 +4,7 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
 import android.os.SystemClock
+import android.util.Log
 import android.util.Size
 import android.view.View
 import androidx.camera.core.CameraSelector
@@ -66,6 +67,8 @@ class HandCameraView(
     private var landmarker: HandLandmarker? = null
     @Volatile private var disposed = false
     private var reportedNoModel = false
+    // Why the hand model failed to load, re-sent instead of "not loaded yet".
+    private var modelError: String? = null
 
     // Size of the image handed to MediaPipe, keyed by its timestamp.
     @Volatile private var frameWidth = 0
@@ -104,7 +107,9 @@ class HandCameraView(
                 .build()
             landmarker = HandLandmarker.createFromOptions(context, options)
         } catch (e: Throwable) {
-            HandEvents.error("Could not load hand model: ${e.javaClass.simpleName}: ${e.message}")
+            Log.e(TAG, "Could not load hand model", e)
+            modelError = "Could not load hand model: ${e.javaClass.simpleName}: ${e.message}"
+            HandEvents.error(modelError!!)
         }
     }
 
@@ -147,7 +152,7 @@ class HandCameraView(
                 image.close()
                 if (!disposed && !reportedNoModel) {
                     reportedNoModel = true
-                    HandEvents.error("Hand model not loaded yet")
+                    HandEvents.error(modelError ?: "Hand model not loaded yet")
                 }
                 return
             }
@@ -223,6 +228,7 @@ class HandCameraView(
 
     companion object {
         // Declared as a Flutter asset in pubspec.yaml (single copy, shared with ml/).
+        private const val TAG = "HandCameraView"
         private const val MODEL_ASSET = "ml/models/hand_landmarker.task"
     }
 }
