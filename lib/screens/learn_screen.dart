@@ -4,6 +4,8 @@ import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
+import '../theme/app_theme.dart';
+import '../widgets/brand.dart';
 import 'lesson_screen.dart';
 import 'quiz_screen.dart';
 
@@ -12,17 +14,19 @@ class LearnScreen extends StatelessWidget {
   const LearnScreen({super.key});
 
   static const _icons = {
-    SignMode.alphabet: Icons.abc,
-    SignMode.number: Icons.pin_outlined,
-    SignMode.word: Icons.chat_bubble_outline,
+    SignMode.alphabet: Icons.abc_rounded,
+    SignMode.number: Icons.pin_rounded,
+    SignMode.word: Icons.chat_bubble_rounded,
   };
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final colors = FeatureColors.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Learn MSL')),
-      body: FutureBuilder<List<Sign>>(
+      body: SafeArea(
+        bottom: false,
+        child: FutureBuilder<List<Sign>>(
         future: SignRepository.instance.all(),
         builder: (context, snap) {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
@@ -31,9 +35,23 @@ class LearnScreen extends StatelessWidget {
             listenable: UserData.instance,
             builder: (context, _) {
               final data = UserData.instance;
+              final learned = data.learnedCount(all);
               return ListView(
-                padding: const EdgeInsets.all(16),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
                 children: [
+                  FeatureHeader(
+                    title: 'Learn BIM',
+                    subtitle: '$learned of ${all.length} signs learned',
+                    icon: Icons.school_rounded,
+                    color: colors.learn,
+                    soft: colors.learnSoft,
+                    child: LinearProgressIndicator(
+                      value: all.isEmpty ? 0 : learned / all.length,
+                      color: colors.learn,
+                      backgroundColor: theme.colorScheme.surface,
+                    ),
+                  ),
+                  const SizedBox(height: 20),
                   Text('Lessons', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 8),
                   for (final mode in SignMode.values)
@@ -47,25 +65,47 @@ class LearnScreen extends StatelessWidget {
                   Text('Quiz', style: theme.textTheme.titleLarge),
                   const SizedBox(height: 8),
                   _QuizCard(
-                    icon: Icons.image_outlined,
+                    icon: Icons.image_rounded,
                     title: 'Picture quiz',
                     subtitle: 'See a sign, choose its meaning',
                     type: QuizType.picture,
+                    color: colors.dictionary,
+                    onColor: BimColors.navy,
                   ),
                   _QuizCard(
-                    icon: Icons.videocam_outlined,
+                    icon: Icons.videocam_rounded,
                     title: 'Camera quiz',
-                    subtitle: 'See a word, sign it — the AI checks you',
+                    subtitle: 'See a word, sign it — the app checks you',
                     type: QuizType.camera,
+                    color: colors.recognize,
+                    onColor: Colors.white,
                   ),
                 ],
               );
             },
           );
         },
+        ),
       ),
     );
   }
+}
+
+/// Rounded square icon badge used on Learn cards.
+class _IconBadge extends StatelessWidget {
+  const _IconBadge({required this.icon, required this.color, required this.onColor});
+
+  final IconData icon;
+  final Color color;
+  final Color onColor;
+
+  @override
+  Widget build(BuildContext context) => Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+        child: Icon(icon, color: onColor),
+      );
 }
 
 class _LessonCard extends StatelessWidget {
@@ -78,16 +118,17 @@ class _LessonCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FeatureColors.of(context);
     return Card(
       child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        leading: CircleAvatar(child: Icon(icon)),
+        contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        leading: _IconBadge(icon: icon, color: colors.learn, onColor: Colors.white),
         title: Text(mode.title),
         subtitle: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const SizedBox(height: 6),
-            LinearProgressIndicator(value: total == 0 ? 0 : learned / total, borderRadius: BorderRadius.circular(4)),
+            LinearProgressIndicator(value: total == 0 ? 0 : learned / total, color: colors.learn),
             const SizedBox(height: 4),
             Text('$learned / $total learned'),
           ],
@@ -100,9 +141,18 @@ class _LessonCard extends StatelessWidget {
 }
 
 class _QuizCard extends StatelessWidget {
-  const _QuizCard({required this.icon, required this.title, required this.subtitle, required this.type});
+  const _QuizCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.type,
+    required this.color,
+    required this.onColor,
+  });
 
   final IconData icon;
+  final Color color;
+  final Color onColor;
   final String title;
   final String subtitle;
   final QuizType type;
@@ -135,8 +185,8 @@ class _QuizCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Card(
       child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        leading: CircleAvatar(child: Icon(icon)),
+        contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+        leading: _IconBadge(icon: icon, color: color, onColor: onColor),
         title: Text(title),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.chevron_right),

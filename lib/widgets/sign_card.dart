@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/sign.dart';
 import '../screens/sign_detail_screen.dart';
 import '../services/user_data.dart';
+import '../theme/app_theme.dart';
 import 'sign_image.dart';
 
 /// Grid tile for a sign: image, label, meaning, and learned/favorite badges.
@@ -16,6 +17,7 @@ class SignCard extends StatelessWidget {
     final theme = Theme.of(context);
     final data = UserData.instance;
     return Card(
+      margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SignDetailScreen(sign: sign))),
@@ -30,12 +32,12 @@ class SignCard extends StatelessWidget {
                   ListenableBuilder(
                     listenable: data,
                     builder: (context, _) => Positioned(
-                      top: 4,
-                      right: 4,
+                      top: 8,
+                      right: 8,
                       child: Row(
                         children: [
-                          if (data.isLearned(sign)) const _Badge(icon: Icons.check_circle, color: Colors.green),
-                          if (data.isFavorite(sign)) const _Badge(icon: Icons.star, color: Colors.amber),
+                          if (data.isLearned(sign)) const _Badge(icon: Icons.check_circle_rounded, color: BimColors.teal),
+                          if (data.isFavorite(sign)) const _Badge(icon: Icons.star_rounded, color: Color(0xFFEAB308)),
                         ],
                       ),
                     ),
@@ -44,12 +46,22 @@ class SignCard extends StatelessWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(8),
+              padding: const EdgeInsets.fromLTRB(12, 10, 12, 12),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(sign.label, style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-                  Text(sign.english, style: theme.textTheme.bodySmall, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Text(
+                    sign.label,
+                    style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  Text(
+                    sign.english,
+                    style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
             ),
@@ -69,9 +81,10 @@ class _Badge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.only(left: 2),
+      margin: const EdgeInsets.only(left: 4),
+      padding: const EdgeInsets.all(2),
       decoration: const BoxDecoration(color: Colors.white, shape: BoxShape.circle),
-      child: Icon(icon, color: color, size: 18),
+      child: Icon(icon, color: color, size: 20),
     );
   }
 }
@@ -91,7 +104,7 @@ class FavoriteButton extends StatelessWidget {
         final fav = data.isFavorite(sign);
         return IconButton(
           tooltip: fav ? 'Remove from favorites' : 'Add to favorites',
-          icon: Icon(fav ? Icons.star : Icons.star_border, color: fav ? Colors.amber : null),
+          icon: Icon(fav ? Icons.star_rounded : Icons.star_border_rounded, color: fav ? const Color(0xFFEAB308) : null),
           onPressed: () => data.toggleFavorite(sign),
         );
       },
@@ -101,7 +114,7 @@ class FavoriteButton extends StatelessWidget {
 
 /// Grid of [SignCard]s used by the dictionary, favorites and lessons.
 class SignGrid extends StatelessWidget {
-  const SignGrid({super.key, required this.signs, this.padding = const EdgeInsets.fromLTRB(12, 0, 12, 12)});
+  const SignGrid({super.key, required this.signs, this.padding = const EdgeInsets.fromLTRB(16, 4, 16, 16)});
 
   final List<Sign> signs;
   final EdgeInsets padding;
@@ -112,9 +125,9 @@ class SignGrid extends StatelessWidget {
       padding: padding,
       gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
         maxCrossAxisExtent: 180,
-        childAspectRatio: 0.8,
-        crossAxisSpacing: 8,
-        mainAxisSpacing: 8,
+        childAspectRatio: 0.78,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
       ),
       itemCount: signs.length,
       itemBuilder: (context, i) => SignCard(sign: signs[i]),

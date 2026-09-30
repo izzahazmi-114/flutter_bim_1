@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/sign_repository.dart';
+import '../theme/app_theme.dart';
+import '../widgets/brand.dart';
 import '../widgets/sign_card.dart';
 
 class DictionaryScreen extends StatefulWidget {
@@ -28,9 +30,11 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final colors = FeatureColors.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('MSL Dictionary')),
-      body: FutureBuilder<List<Sign>>(
+      body: SafeArea(
+        bottom: false,
+        child: FutureBuilder<List<Sign>>(
         future: _signs,
         builder: (context, snap) {
           if (snap.hasError) return Center(child: Text('Could not load dictionary: ${snap.error}'));
@@ -39,11 +43,21 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
           return Column(
             children: [
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: FeatureHeader(
+                  title: 'Dictionary',
+                  subtitle: '${snap.data!.length} BIM signs to discover',
+                  icon: Icons.menu_book_rounded,
+                  color: colors.dictionary,
+                  soft: colors.dictionarySoft,
+                  onColor: BimColors.navy,
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
                 child: SearchBar(
                   hintText: 'Search (e.g. makan, eat, A, 5)',
                   leading: const Icon(Icons.search),
-                  elevation: const WidgetStatePropertyAll(0),
                   onChanged: (v) => setState(() => _query = v),
                 ),
               ),
@@ -58,6 +72,9 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                         child: ChoiceChip(
                           label: Text(m?.title ?? 'All'),
                           selected: _filter == m,
+                          selectedColor: colors.dictionary,
+                          labelStyle: _filter == m ? const TextStyle(color: BimColors.navy) : null,
+                          checkmarkColor: BimColors.navy,
                           onSelected: (_) => setState(() => _filter = m),
                         ),
                       ),
@@ -72,6 +89,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
             ],
           );
         },
+        ),
       ),
     );
   }
