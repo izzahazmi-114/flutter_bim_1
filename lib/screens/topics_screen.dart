@@ -173,5 +173,5 @@ class _Thumb extends StatelessWidget {
   final Sign sign;
 
   @override
-  Widget build(BuildContext context) => ClipOval(child: SignImage(sign, width: 36, height: 36, fit: BoxFit.cover));
+  Widget build(BuildContext context) => ClipOval(child: SignImage(sign, width: 36, height: 36, fit: BoxFit.cover, decodeWidth: 36));
 }

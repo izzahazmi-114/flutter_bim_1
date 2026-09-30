@@ -216,6 +216,22 @@ class _ProfileHeader extends StatelessWidget {
                       fontWeight: FontWeight.w500,
                     ),
                   ),
+                  const SizedBox(height: 6),
+                  ListenableBuilder(
+                    listenable: UserData.instance,
+                    builder: (context, _) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF97316).withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        '🔥 ${UserData.instance.streak}-day streak · best ${UserData.instance.bestStreak}',
+                        style: const TextStyle(color: Color(0xFFF97316), fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
                     'Your progress is saved on this phone',
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),

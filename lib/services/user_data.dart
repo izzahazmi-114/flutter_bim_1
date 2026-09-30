@@ -35,6 +35,7 @@ class UserData extends ChangeNotifier {
   late Set<String> _learned;
   late List<HistoryEntry> _history;
   late Map<String, int> _bestScores;
+  late Set<String> _activeDays;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -45,6 +46,7 @@ class UserData extends ChangeNotifier {
         .toList();
     _bestScores = (jsonDecode(prefs.getString('bestScores') ?? '{}') as Map<String, dynamic>)
         .map((k, v) => MapEntry(k, v as int));
+    _activeDays = (prefs.getStringList('activeDays') ?? []).toSet();
   }
 
   // ---- Favorites -----------------------------------------------------------
@@ -64,6 +66,7 @@ class UserData extends ChangeNotifier {
   int learnedCount(Iterable<Sign> signs) => signs.where(isLearned).length;
 
   void markLearned(Sign s) {
+    recordActivity();
     if (_learned.add(s.key)) {
       _prefs.setStringList('learned', _learned.toList());
       notifyListeners();
@@ -107,11 +110,62 @@ class UserData extends ChangeNotifier {
 
   /// Saves the score and returns true if it is a new best.
   bool recordScore(String quizId, int percent) {
+    recordActivity();
     final prev = _bestScores[quizId];
     if (prev != null && prev >= percent) return false;
     _bestScores[quizId] = percent;
     _prefs.setString('bestScores', jsonEncode(_bestScores));
     notifyListeners();
     return true;
+  }
+
+  // ---- Streak --------------------------------------------------------------
+  // A day counts when the user learns: opens a lesson, practises, gets a sign
+  // recognised or finishes a quiz. Stored as local dates ("2026-09-30").
+
+  static String _dayKey(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  static DateTime _today() {
+    final n = DateTime.now();
+    return DateTime(n.year, n.month, n.day);
+  }
+
+  bool isActiveOn(DateTime day) => _activeDays.contains(_dayKey(day));
+
+  bool get activeToday => isActiveOn(_today());
+
+  /// Marks today as active (cheap to call often; saves once per day).
+  void recordActivity() {
+    if (_activeDays.add(_dayKey(_today()))) {
+      _prefs.setStringList('activeDays', _activeDays.toList());
+      notifyListeners();
+    }
+  }
+
+  /// Consecutive active days up to today. Still counts until the end of
+  /// today if the user was active yesterday but not yet today.
+  int get streak {
+    var day = _today();
+    if (!isActiveOn(day)) day = day.subtract(const Duration(days: 1));
+    var count = 0;
+    while (isActiveOn(day)) {
+      count++;
+      day = DateTime(day.year, day.month, day.day - 1);
+    }
+    return count;
+  }
+
+  /// Longest run of consecutive active days ever.
+  int get bestStreak {
+    final days = _activeDays.map(DateTime.parse).toList()..sort();
+    var best = 0, run = 0;
+    DateTime? prev;
+    for (final d in days) {
+      run = prev != null && DateTime(prev.year, prev.month, prev.day + 1) == d ? run + 1 : 1;
+      if (run > best) best = run;
+      prev = d;
+    }
+    return best;
   }
 }

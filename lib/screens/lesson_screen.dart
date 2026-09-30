@@ -34,6 +34,14 @@ class _LessonScreenState extends State<LessonScreen> {
   PageController? _pages;
   int _index = 0;
 
+  @override
+  void initState() {
+    super.initState();
+    // Opening a lesson counts towards today's streak (after the first frame,
+    // since it notifies listeners).
+    WidgetsBinding.instance.addPostFrameCallback((_) => UserData.instance.recordActivity());
+  }
+
   PageController _controllerFor(List<Sign> signs) {
     if (_pages != null) return _pages!;
     final start = widget.startAt == null ? -1 : signs.indexWhere((s) => s.key == widget.startAt!.key);

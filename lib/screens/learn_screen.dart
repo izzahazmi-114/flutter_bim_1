@@ -9,6 +9,7 @@ import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/learn_style.dart';
 import '../widgets/sign_image.dart';
+import '../widgets/streak_card.dart';
 import 'lesson_screen.dart';
 import 'quiz_screen.dart';
 import 'sign_detail_screen.dart';
@@ -38,6 +39,8 @@ class LearnScreen extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                   children: [
                     _ProgressHero(all: all, learned: data.learnedCount(all)),
+                    const SizedBox(height: 16),
+                    const StreakCard(),
                     const SizedBox(height: 16),
                     if (all.isNotEmpty) _SignOfTheDay(sign: _signOfTheDay(all)),
                     const SizedBox(height: 24),
@@ -219,7 +222,7 @@ class _SignOfTheDay extends StatelessWidget {
           children: [
             ClipRRect(
               borderRadius: BorderRadius.circular(10),
-              child: SignImage(sign, width: 84, height: 84, fit: BoxFit.cover),
+              child: SignImage(sign, width: 84, height: 84, fit: BoxFit.cover, decodeWidth: 84),
             ),
             const SizedBox(width: 14),
             Expanded(
@@ -359,7 +362,7 @@ class _Peek extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
                 ),
-                child: ClipOval(child: SignImage(signs[i], fit: BoxFit.cover)),
+                child: ClipOval(child: SignImage(signs[i], fit: BoxFit.cover, decodeWidth: size)),
               ),
             ),
         ],

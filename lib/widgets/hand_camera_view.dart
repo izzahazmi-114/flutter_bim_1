@@ -10,16 +10,19 @@ import '../services/hand_tracker.dart';
 /// detected hand skeleton drawn on top. Reads frames from the [FrameCubit] in
 /// context; only the overlay repaints per frame, never the platform view.
 class HandCameraView extends StatelessWidget {
-  const HandCameraView({super.key, required this.frontCamera});
+  const HandCameraView({super.key, required this.frontCamera, this.color});
 
   final bool frontCamera;
+
+  /// Skeleton colour for the main hand; defaults to the theme's primary.
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     if (defaultTargetPlatform != TargetPlatform.android) {
       return const Center(child: Text('Camera recognition is only available on Android for now.'));
     }
-    final color = Theme.of(context).colorScheme.primary;
+    final color = this.color ?? Theme.of(context).colorScheme.primary;
     // The preview uses FIT_CENTER with the same aspect ratio as the analysed
     // image, so landmark coordinates map 1:1 onto this box.
     return BlocSelector<FrameCubit, FrameState, double>(

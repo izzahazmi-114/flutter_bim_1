@@ -8,7 +8,7 @@ import '../models/sign_mode.dart';
 import '../services/app_settings.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
-import '../theme/app_theme.dart';
+import '../theme/learn_style.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_card.dart';
 import '../widgets/sign_image.dart';
@@ -37,6 +37,7 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
   }
 
   void _onStable(Sign sign) {
+    UserData.instance.recordActivity();
     final target = widget.target;
     if (target != null) {
       if (sign.key == target.key) UserData.instance.markLearned(sign);
@@ -72,48 +73,70 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
       child: BlocListener<RecognitionCubit, RecognitionState>(
         listenWhen: (p, c) => c.stableSign != null && p.stableSign != c.stableSign,
         listener: (context, state) => _onStable(state.stableSign!),
-        child: _buildScaffold(target),
+        child: Scaffold(
+          body: SafeArea(
+            bottom: false,
+            child: Column(
+              children: [
+                _Header(target: target, onSwitchCamera: _cubit.switchCamera),
+                if (target == null) const _ModePicker() else _TargetCard(target: target),
+                const Expanded(
+                  child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 0), child: RecognitionCamera()),
+                ),
+                _ResultPanel(
+                  target: target,
+                  text: target == null ? _text : null,
+                  onAppend: _append,
+                  onBackspace: () => setState(() {
+                    if (_text.isEmpty) return;
+                    // Words are added with a leading space; remove the whole last word.
+                    final cut = _cubit.state.mode == SignMode.alphabet ? _text.length - 1 : _text.lastIndexOf(' ');
+                    _text = cut <= 0 ? '' : _text.substring(0, cut);
+                  }),
+                  onClear: () => setState(() => _text = ''),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
+}
 
-  Widget _buildScaffold(Sign? target) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(target == null ? 'Recognize' : 'Practise: ${target.label}'),
-        actions: [
-          IconButton(
-            tooltip: 'Switch camera',
-            icon: const Icon(Icons.cameraswitch_outlined),
-            onPressed: _cubit.switchCamera,
-          ),
-        ],
-      ),
-      body: Column(
+class _Header extends StatelessWidget {
+  const _Header({required this.target, required this.onSwitchCamera});
+
+  final Sign? target;
+  final VoidCallback onSwitchCamera;
+
+  @override
+  Widget build(BuildContext context) {
+    final canPop = Navigator.of(context).canPop();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(8, 8, 8, 4),
+      child: Row(
         children: [
-          if (target == null)
-            BlocSelector<RecognitionCubit, RecognitionState, SignMode>(
-              selector: (s) => s.mode,
-              builder: (context, mode) => Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                child: SegmentedButton<SignMode>(
-                  showSelectedIcon: false,
-                  segments: [for (final m in SignMode.values) ButtonSegment(value: m, label: Text(m.title))],
-                  selected: {mode},
-                  onSelectionChanged: (s) => _cubit.setMode(s.first),
+          if (canPop) const BackButton() else const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  target == null ? 'Recognize ✋' : 'Practise',
+                  style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                 ),
-              ),
+                Text(
+                  target == null ? 'Sign in front of the camera' : 'Copy the sign until it turns green',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+              ],
             ),
-          if (target != null) _TargetBanner(target: target),
-          const Expanded(child: RecognitionCamera()),
-          _ResultPanel(
-            target: target,
-            text: target == null ? _text : null,
-            onAppend: _append,
-            onBackspace: () => setState(() {
-              if (_text.isNotEmpty) _text = _text.substring(0, _text.length - 1);
-            }),
-            onClear: () => setState(() => _text = ''),
+          ),
+          IconButton.filledTonal(
+            tooltip: 'Switch camera',
+            icon: const Icon(Icons.cameraswitch_rounded),
+            onPressed: onSwitchCamera,
           ),
         ],
       ),
@@ -121,24 +144,101 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
   }
 }
 
-class _TargetBanner extends StatelessWidget {
-  const _TargetBanner({required this.target});
+/// Three colourful mode buttons.
+class _ModePicker extends StatelessWidget {
+  const _ModePicker();
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = context.select((RecognitionCubit c) => c.state.mode);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Row(
+        children: [
+          for (final m in SignMode.values) ...[
+            if (m != SignMode.values.first) const SizedBox(width: 8),
+            Expanded(
+              child: _ModeButton(mode: m, selected: m == mode),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeButton extends StatelessWidget {
+  const _ModeButton({required this.mode, required this.selected});
+
+  final SignMode mode;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final style = LearnStyle.of(mode);
+    return Material(
+      color: selected ? style.color : style.color.withValues(alpha: 0.1),
+      borderRadius: BorderRadius.circular(14),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => context.read<RecognitionCubit>().setMode(mode),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            children: [
+              Icon(style.icon, color: selected ? Colors.white : style.color, size: 22),
+              const SizedBox(height: 2),
+              Text(
+                mode.title,
+                style: TextStyle(
+                  color: selected ? Colors.white : style.color,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Practice mode: the sign to copy, with its reference photo.
+class _TargetCard extends StatelessWidget {
+  const _TargetCard({required this.target});
 
   final Sign target;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    final style = LearnStyle.of(target.mode);
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(color: style.color.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(18)),
       child: Row(
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SignImage(target, width: 64, height: 48, fit: BoxFit.cover),
+            borderRadius: BorderRadius.circular(12),
+            child: SignImage(target, width: 64, height: 64, fit: BoxFit.cover, decodeWidth: 64),
           ),
           const SizedBox(width: 12),
           Expanded(
-            child: Text('Sign "${target.label}" (${target.english})', style: Theme.of(context).textTheme.titleMedium),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '🎯 Your target',
+                  style: TextStyle(color: style.color, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+                Text(
+                  target.mode == SignMode.word ? target.malay : target.label,
+                  style: TextStyle(color: style.color, fontSize: 24, fontWeight: FontWeight.w800),
+                ),
+                Text(target.english, style: Theme.of(context).textTheme.bodyMedium),
+              ],
+            ),
           ),
         ],
       ),
@@ -170,88 +270,212 @@ class _ResultPanel extends StatelessWidget {
     final stable = state.stableLabel;
     final sign = state.stableSign;
     final correct = target != null && stable == target!.label;
+    final style = LearnStyle.of(state.mode);
+    final color = correct ? const Color(0xFF16A34A) : style.color;
 
-    final String headline;
-    final String subtitle;
-    if (!hasHand) {
-      headline = '—';
-      subtitle = 'Show your hand to the camera';
+    final Widget result;
+    if (correct) {
+      result = const _Message(emoji: '🎉', title: 'Betul! Correct!', subtitle: 'Marked as learned');
+    } else if (!hasHand) {
+      result = const _Message(emoji: '👋', title: 'Ready!', subtitle: 'Show your hand');
     } else if (stable == null) {
-      headline = '…';
-      subtitle = 'Hold the sign steady';
+      result = const _Message(emoji: '🤔', title: 'Reading…', subtitle: 'Hold your sign steady');
     } else {
-      headline = stable;
-      subtitle = sign == null ? '' : '${sign.malay} · ${sign.english}';
-    }
-
-    final blue = FeatureColors.of(context).recognize;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(12, 8, 12, 12),
-      color: correct ? FeatureColors.of(context).learnSoft : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      result = Row(
+        children: [
+          // The recognised sign's reference photo, to compare with your hand.
+          if (sign != null)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: SignImage(sign, width: 60, height: 60, fit: BoxFit.cover, decodeWidth: 60),
+            )
+          else
+            Container(
+              width: 60,
+              height: 60,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+              child: Icon(style.icon, color: Colors.white),
+            ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        headline,
-                        style: theme.textTheme.displaySmall?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          color: correct ? const Color(0xFF0F766E) : blue,
-                        ),
-                      ),
-                      Text(
-                        correct ? 'Correct! ✓  Marked as learned' : subtitle,
-                        style: theme.textTheme.bodyLarge?.copyWith(color: correct ? const Color(0xFF0F766E) : null),
-                      ),
-                    ],
-                  ),
+                Text(
+                  sign != null && sign.mode == SignMode.word ? sign.malay : stable,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 30, height: 1.1, fontWeight: FontWeight.w800, color: color),
                 ),
-                if (sign != null) FavoriteButton(sign: sign),
-                IconButton.filledTonal(
-                  tooltip: 'Speak',
-                  iconSize: 28,
-                  icon: const Icon(Icons.volume_up),
-                  onPressed: stable == null ? null : () => Speech.instance.speak(sign?.spoken ?? stable),
-                ),
-                if (text != null)
-                  IconButton.filled(
-                    tooltip: 'Add to text',
-                    iconSize: 28,
-                    icon: const Icon(Icons.add),
-                    onPressed: stable == null ? null : onAppend,
-                  ),
+                if (sign != null)
+                  Text(sign.english, style: theme.textTheme.bodyMedium, maxLines: 1, overflow: TextOverflow.ellipsis),
+                const SizedBox(height: 6),
+                _ConfidenceBar(color: color),
               ],
             ),
-            if (stable != null) ...[const SizedBox(height: 8), const _ConfidenceBar()],
-            if (text != null) ...[
-              const Divider(height: 20),
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      text!.isEmpty ? 'Tap + to build text from signs' : text!,
-                      style: text!.isEmpty
-                          ? theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)
-                          : theme.textTheme.titleMedium,
-                    ),
-                  ),
-                  IconButton(icon: const Icon(Icons.backspace_outlined), onPressed: onBackspace),
-                  IconButton(icon: const Icon(Icons.clear), onPressed: onClear),
-                  IconButton(icon: const Icon(Icons.record_voice_over), onPressed: () => Speech.instance.speak(text!)),
-                ],
+          ),
+        ],
+      );
+    }
+
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: correct ? const Color(0xFFDCFCE7) : theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: correct ? const Color(0xFF86EFAC) : theme.colorScheme.outline),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(child: result),
+              const SizedBox(width: 8),
+              if (sign != null) FavoriteButton(sign: sign),
+              _CircleAction(
+                icon: Icons.volume_up_rounded,
+                tooltip: 'Speak',
+                color: color,
+                onTap: stable == null ? null : () => Speech.instance.speak(sign?.spoken ?? stable),
               ),
+              if (text != null) ...[
+                const SizedBox(width: 8),
+                _CircleAction(
+                  icon: Icons.add_rounded,
+                  tooltip: 'Add to text',
+                  color: color,
+                  filled: true,
+                  onTap: stable == null ? null : onAppend,
+                ),
+              ],
             ],
-            const _TrackingStats(),
+          ),
+          if (text != null) ...[
+            const SizedBox(height: 10),
+            _SentenceBar(text: text!, onBackspace: onBackspace, onClear: onClear),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _Message extends StatelessWidget {
+  const _Message({required this.emoji, required this.title, required this.subtitle});
+
+  final String emoji;
+  final String title;
+  final String subtitle;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Text(emoji, style: const TextStyle(fontSize: 30)),
+      const SizedBox(width: 12),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall),
           ],
         ),
+      ),
+    ],
+  );
+}
+
+class _CircleAction extends StatelessWidget {
+  const _CircleAction({
+    required this.icon,
+    required this.tooltip,
+    required this.color,
+    required this.onTap,
+    this.filled = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final Color color;
+  final VoidCallback? onTap;
+  final bool filled;
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = onTap != null;
+    final bg = filled ? color : color.withValues(alpha: 0.12);
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: enabled ? bg : Theme.of(context).colorScheme.surfaceContainerHighest,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: SizedBox(
+            width: 44,
+            height: 44,
+            child: Icon(icon, color: enabled ? (filled ? Colors.white : color) : Theme.of(context).disabledColor),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Text built from recognised signs, with edit and speak buttons.
+class _SentenceBar extends StatelessWidget {
+  const _SentenceBar({required this.text, required this.onBackspace, required this.onClear});
+
+  final String text;
+  final VoidCallback onBackspace;
+  final VoidCallback onClear;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final empty = text.isEmpty;
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      decoration: BoxDecoration(
+        color: theme.colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          const Text('💬 ', style: TextStyle(fontSize: 16)),
+          Expanded(
+            child: Text(
+              empty ? 'Tap + to add signs' : text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: empty ? theme.textTheme.bodyMedium : const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Delete',
+            icon: const Icon(Icons.backspace_outlined, size: 20),
+            onPressed: empty ? null : onBackspace,
+          ),
+          IconButton(
+            tooltip: 'Clear',
+            icon: const Icon(Icons.close_rounded, size: 20),
+            onPressed: empty ? null : onClear,
+          ),
+          IconButton(
+            tooltip: 'Speak sentence',
+            icon: const Icon(Icons.record_voice_over_rounded, size: 20),
+            onPressed: empty ? null : () => Speech.instance.speak(text),
+          ),
+        ],
       ),
     );
   }
@@ -259,28 +483,31 @@ class _ResultPanel extends StatelessWidget {
 
 /// Per-frame: confidence of the stable prediction.
 class _ConfidenceBar extends StatelessWidget {
-  const _ConfidenceBar();
+  const _ConfidenceBar({required this.color});
+
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
-    final confidence = context.select((FrameCubit c) => c.state.confidence);
-    return LinearProgressIndicator(value: confidence ?? 0);
-  }
-}
-
-/// Per-frame: hand-tracking latency and FPS.
-class _TrackingStats extends StatelessWidget {
-  const _TrackingStats();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final f = context.watch<FrameCubit>().state;
-    final frame = f.frame;
-    if (frame == null) return const SizedBox.shrink();
-    return Text(
-      'Hand tracking ${frame.inferenceMs} ms · ${f.fps.toStringAsFixed(0)} FPS',
-      style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor),
+    // Rounded to 5% steps so it doesn't rebuild on every tiny change.
+    final confidence = context.select((FrameCubit c) => ((c.state.confidence ?? 0) * 20).round() / 20);
+    return Row(
+      children: [
+        Expanded(
+          child: LinearProgressIndicator(
+            value: confidence,
+            minHeight: 6,
+            borderRadius: BorderRadius.circular(6),
+            color: color,
+            backgroundColor: color.withValues(alpha: 0.15),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(
+          '${(confidence * 100).round()}%',
+          style: TextStyle(color: color, fontSize: 12, fontWeight: FontWeight.w700),
+        ),
+      ],
     );
   }
 }
