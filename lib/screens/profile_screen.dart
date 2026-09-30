@@ -32,8 +32,9 @@ class ProfileScreen extends StatelessWidget {
               builder: (context, snap) {
                 final all = snap.data ?? const <Sign>[];
                 return Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   child: Row(
+                    spacing: 8,
                     children: [
                       _Stat(value: '${data.learnedCount(all)}/${all.length}', label: 'Learned', color: BimColors.teal),
                       _Stat(value: '${data.favorites.length}', label: 'Favorites', color: const Color(0xFFCA8A04)),
@@ -174,7 +175,7 @@ class _Stat extends StatelessWidget {
           child: Column(
             children: [
               Text(value, style: theme.textTheme.titleLarge?.copyWith(color: color)),
-              Text(label, style: theme.textTheme.bodySmall),
+              Text(label, style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
             ],
           ),
         ),
@@ -183,7 +184,7 @@ class _Stat extends StatelessWidget {
   }
 }
 
-/// Brand mark, guest name and the app tagline on a soft blue card.
+/// Brand mark, guest name and the app tagline on a bordered card.
 class _ProfileHeader extends StatelessWidget {
   const _ProfileHeader();
 
@@ -194,12 +195,13 @@ class _ProfileHeader extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: FeatureColors.of(context).profileSoft,
-          borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+          color: theme.colorScheme.surface,
+          border: Border.all(color: theme.colorScheme.outline),
+          borderRadius: BorderRadius.circular(AppTheme.radius),
         ),
         child: Row(
           children: [
-            const BrandMark(size: 60),
+            const BrandMark(size: 48),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -210,8 +212,8 @@ class _ProfileHeader extends StatelessWidget {
                   Text(
                     bimTagline,
                     style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.primary,
-                      fontWeight: FontWeight.w700,
+                      color: theme.colorScheme.onSurface,
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
                   Text(

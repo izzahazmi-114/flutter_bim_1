@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../theme/app_theme.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -269,7 +270,7 @@ class _PictureQuestionState extends State<_PictureQuestion> {
         ConstrainedBox(
           constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.32),
           child: ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radius),
             child: SignImage(widget.sign, fit: BoxFit.contain),
           ),
         ),

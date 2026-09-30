@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
@@ -12,36 +13,52 @@ import '../widgets/sign_image.dart';
 /// Step through every sign of a category: look, listen, then practise with
 /// the camera. A correct practise marks the sign as learned.
 class LessonScreen extends StatefulWidget {
-  const LessonScreen({super.key, required this.mode});
+  const LessonScreen({super.key, required this.mode, this.topic, this.startAt});
 
   final SignMode mode;
+
+  /// Only signs of this topic (see [Sign.topicTitle]); null = whole category.
+  final String? topic;
+
+  /// Open on this sign (e.g. "Continue learning"); null = first sign.
+  final Sign? startAt;
 
   @override
   State<LessonScreen> createState() => _LessonScreenState();
 }
 
 class _LessonScreenState extends State<LessonScreen> {
-  late final Future<List<Sign>> _signs = SignRepository.instance.byMode(widget.mode);
-  final _pages = PageController();
+  late final Future<List<Sign>> _signs = SignRepository.instance
+      .byMode(widget.mode)
+      .then((all) => widget.topic == null ? all : all.where((s) => s.topicTitle == widget.topic).toList());
+  PageController? _pages;
   int _index = 0;
+
+  PageController _controllerFor(List<Sign> signs) {
+    if (_pages != null) return _pages!;
+    final start = widget.startAt == null ? -1 : signs.indexWhere((s) => s.key == widget.startAt!.key);
+    _index = start < 0 ? 0 : start;
+    return _pages = PageController(initialPage: _index);
+  }
 
   @override
   void dispose() {
-    _pages.dispose();
+    _pages?.dispose();
     super.dispose();
   }
 
-  void _go(int i) => _pages.animateToPage(i, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+  void _go(int i) => _pages!.animateToPage(i, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: Text('${widget.mode.title} lesson')),
+      appBar: AppBar(title: Text(widget.topic ?? '${widget.mode.title} lesson')),
       body: FutureBuilder<List<Sign>>(
         future: _signs,
         builder: (context, snap) {
           if (!snap.hasData) return const Center(child: CircularProgressIndicator());
           final signs = snap.data!;
+          final pages = _controllerFor(signs);
           return Column(
             children: [
               ListenableBuilder(
@@ -67,7 +84,7 @@ class _LessonScreenState extends State<LessonScreen> {
               ),
               Expanded(
                 child: PageView.builder(
-                  controller: _pages,
+                  controller: pages,
                   itemCount: signs.length,
                   onPageChanged: (i) => setState(() => _index = i),
                   itemBuilder: (context, i) => _LessonPage(sign: signs[i]),
@@ -111,7 +128,7 @@ class _LessonPage extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        ClipRRect(borderRadius: BorderRadius.circular(16), child: SignImage(sign)),
+        ClipRRect(borderRadius: BorderRadius.circular(AppTheme.radius), child: SignImage(sign)),
         const SizedBox(height: 16),
         Row(
           children: [

@@ -13,6 +13,7 @@ class Sign {
     required this.english,
     required this.image,
     this.description,
+    this.topic,
     this.recognizable = true,
   });
 
@@ -24,6 +25,7 @@ class Sign {
         english: json['english'] as String,
         image: json['image'] as String,
         description: json['description'] as String?,
+        topic: json['topic'] as String?,
         recognizable: json['recognizable'] as bool? ?? true,
       );
 
@@ -35,6 +37,7 @@ class Sign {
         english: row['english'] as String,
         image: row['image_path'] as String,
         description: row['description'] as String?,
+        topic: row['topic'] as String?,
         recognizable: row['recognizable'] as bool? ?? false,
       );
 
@@ -45,6 +48,7 @@ class Sign {
         'english': english,
         'image': image,
         'description': description,
+        'topic': topic,
         'recognizable': recognizable,
       };
 
@@ -61,8 +65,17 @@ class Sign {
   /// Optional how-to text written by an admin.
   final String? description;
 
+  /// Optional group inside the category, e.g. "Time" or "People".
+  final String? topic;
+
   /// False for words added by an admin that the camera model can't detect yet.
   final bool recognizable;
+
+  /// Topic heading shown in lessons; words without a topic go under "Other".
+  String get topicTitle {
+    final t = topic?.trim() ?? '';
+    return t.isEmpty ? 'Other' : t[0].toUpperCase() + t.substring(1);
+  }
 
   ImageProvider get imageProvider =>
       image.startsWith('assets/') ? AssetImage(image) : NetworkImage(SupabaseConfig.signImageUrl(image));

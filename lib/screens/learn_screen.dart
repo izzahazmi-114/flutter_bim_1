@@ -1,140 +1,368 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/sign_repository.dart';
+import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
-import '../widgets/brand.dart';
+import '../theme/learn_style.dart';
+import '../widgets/sign_image.dart';
 import 'lesson_screen.dart';
 import 'quiz_screen.dart';
+import 'sign_detail_screen.dart';
+import 'topics_screen.dart';
 
-/// Lessons per category plus the two quiz types.
+/// Learning home: overall progress with a Continue button, a sign of the
+/// day, colourful lesson tiles and the two quiz types.
 class LearnScreen extends StatelessWidget {
   const LearnScreen({super.key});
 
-  static const _icons = {
-    SignMode.alphabet: Icons.abc_rounded,
-    SignMode.number: Icons.pin_rounded,
-    SignMode.word: Icons.chat_bubble_rounded,
-  };
-
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = FeatureColors.of(context);
     return Scaffold(
       body: SafeArea(
         bottom: false,
         child: FutureBuilder<List<Sign>>(
-        future: SignRepository.instance.all(),
-        builder: (context, snap) {
-          if (!snap.hasData) return const Center(child: CircularProgressIndicator());
-          final all = snap.data!;
-          return ListenableBuilder(
-            listenable: UserData.instance,
-            builder: (context, _) {
-              final data = UserData.instance;
-              final learned = data.learnedCount(all);
-              return ListView(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          future: SignRepository.instance.all(),
+          builder: (context, snap) {
+            if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+            final all = snap.data!;
+            return ListenableBuilder(
+              listenable: UserData.instance,
+              builder: (context, _) {
+                final data = UserData.instance;
+                final shad = ShadTheme.of(context);
+                return ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                  children: [
+                    _ProgressHero(all: all, learned: data.learnedCount(all)),
+                    const SizedBox(height: 16),
+                    if (all.isNotEmpty) _SignOfTheDay(sign: _signOfTheDay(all)),
+                    const SizedBox(height: 24),
+                    Text('Lessons', style: shad.textTheme.h4),
+                    Text('Pick a category and learn sign by sign', style: shad.textTheme.muted),
+                    const SizedBox(height: 12),
+                    for (final mode in SignMode.values)
+                      _LessonTile(mode: mode, signs: all.where((s) => s.mode == mode).toList()),
+                    const SizedBox(height: 16),
+                    Text('Test yourself', style: shad.textTheme.h4),
+                    Text('Quick quizzes to check what you remember', style: shad.textTheme.muted),
+                    const SizedBox(height: 12),
+                    const IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _QuizCard(
+                              emoji: '🖼️',
+                              title: 'Picture quiz',
+                              subtitle: 'See a sign, pick its meaning',
+                              type: QuizType.picture,
+                              colors: [Color(0xFFFACC15), Color(0xFFF97316)],
+                            ),
+                          ),
+                          SizedBox(width: 12),
+                          Expanded(
+                            child: _QuizCard(
+                              emoji: '📷',
+                              title: 'Camera quiz',
+                              subtitle: 'See a word, sign it',
+                              type: QuizType.camera,
+                              colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  /// Same sign all day, a different one tomorrow.
+  static Sign _signOfTheDay(List<Sign> all) {
+    final now = DateTime.now();
+    final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
+    return all[day % all.length];
+  }
+}
+
+/// Gradient card with a progress ring and "Continue" to the next unlearned sign.
+class _ProgressHero extends StatelessWidget {
+  const _ProgressHero({required this.all, required this.learned});
+
+  final List<Sign> all;
+  final int learned;
+
+  @override
+  Widget build(BuildContext context) {
+    final next = all.where((s) => !UserData.instance.isLearned(s)).firstOrNull;
+    final value = all.isEmpty ? 0.0 : learned / all.length;
+    final done = next == null && all.isNotEmpty;
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [Color(0xFF14B8A6), Color(0xFF3B82F6)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(AppTheme.radius + 6),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      learned == 0
+                          ? 'Selamat datang! 👋'
+                          : done
+                          ? 'Tahniah! 🎉'
+                          : 'Teruskan! 💪',
+                      style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      learned == 0
+                          ? 'Start your first BIM sign today'
+                          : done
+                          ? 'You learned every sign!'
+                          : "You're doing great — keep going",
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 12),
+              SizedBox(
+                width: 76,
+                height: 76,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      value: value,
+                      strokeWidth: 8,
+                      strokeCap: StrokeCap.round,
+                      color: Colors.white,
+                      backgroundColor: Colors.white.withValues(alpha: 0.25),
+                    ),
+                    Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            '$learned',
+                            style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+                          ),
+                          Text(
+                            'of ${all.length}',
+                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 11),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (next != null) ...[
+            const SizedBox(height: 16),
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0F172A)),
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: Text(learned == 0 ? 'Start learning' : 'Continue: ${next.label}'),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => LessonScreen(mode: next.mode, startAt: next),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _SignOfTheDay extends StatelessWidget {
+  const _SignOfTheDay({required this.sign});
+
+  final Sign sign;
+
+  @override
+  Widget build(BuildContext context) {
+    final shad = ShadTheme.of(context);
+    final style = LearnStyle.of(sign.mode);
+    return GestureDetector(
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => SignDetailScreen(sign: sign))),
+      child: ShadCard(
+        padding: const EdgeInsets.all(12),
+        shadows: const [],
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: SignImage(sign, width: 84, height: 84, fit: BoxFit.cover),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FeatureHeader(
-                    title: 'Learn BIM',
-                    subtitle: '$learned of ${all.length} signs learned',
-                    icon: Icons.school_rounded,
-                    color: colors.learn,
-                    soft: colors.learnSoft,
-                    child: LinearProgressIndicator(
-                      value: all.isEmpty ? 0 : learned / all.length,
-                      color: colors.learn,
-                      backgroundColor: theme.colorScheme.surface,
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFACC15).withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: const Text(
+                      '⭐ Sign of the day',
+                      style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF854D0E)),
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  Text('Lessons', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  for (final mode in SignMode.values)
-                    _LessonCard(
-                      icon: _icons[mode]!,
-                      mode: mode,
-                      learned: data.learnedCount(all.where((s) => s.mode == mode)),
-                      total: all.where((s) => s.mode == mode).length,
-                    ),
-                  const SizedBox(height: 24),
-                  Text('Quiz', style: theme.textTheme.titleLarge),
-                  const SizedBox(height: 8),
-                  _QuizCard(
-                    icon: Icons.image_rounded,
-                    title: 'Picture quiz',
-                    subtitle: 'See a sign, choose its meaning',
-                    type: QuizType.picture,
-                    color: colors.dictionary,
-                    onColor: BimColors.navy,
-                  ),
-                  _QuizCard(
-                    icon: Icons.videocam_rounded,
-                    title: 'Camera quiz',
-                    subtitle: 'See a word, sign it — the app checks you',
-                    type: QuizType.camera,
-                    color: colors.recognize,
-                    onColor: Colors.white,
-                  ),
+                  const SizedBox(height: 6),
+                  Text(sign.label, style: shad.textTheme.h4.copyWith(color: style.color)),
+                  Text('${sign.malay} · ${sign.english}', style: shad.textTheme.muted, maxLines: 1),
                 ],
-              );
-            },
-          );
-        },
+              ),
+            ),
+            IconButton(
+              tooltip: 'Listen',
+              icon: Icon(Icons.volume_up_rounded, color: style.color),
+              onPressed: () => Speech.instance.speak(sign.spoken),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Rounded square icon badge used on Learn cards.
-class _IconBadge extends StatelessWidget {
-  const _IconBadge({required this.icon, required this.color, required this.onColor});
+/// Colourful lesson tile: category colour, a peek at its first signs and progress.
+class _LessonTile extends StatelessWidget {
+  const _LessonTile({required this.mode, required this.signs});
 
-  final IconData icon;
-  final Color color;
-  final Color onColor;
-
-  @override
-  Widget build(BuildContext context) => Container(
-        width: 48,
-        height: 48,
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
-        child: Icon(icon, color: onColor),
-      );
-}
-
-class _LessonCard extends StatelessWidget {
-  const _LessonCard({required this.icon, required this.mode, required this.learned, required this.total});
-
-  final IconData icon;
   final SignMode mode;
-  final int learned;
-  final int total;
+  final List<Sign> signs;
 
   @override
   Widget build(BuildContext context) {
-    final colors = FeatureColors.of(context);
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        leading: _IconBadge(icon: icon, color: colors.learn, onColor: Colors.white),
-        title: Text(mode.title),
-        subtitle: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const SizedBox(height: 6),
-            LinearProgressIndicator(value: total == 0 ? 0 : learned / total, color: colors.learn),
-            const SizedBox(height: 4),
-            Text('$learned / $total learned'),
-          ],
+    final style = LearnStyle.of(mode);
+    final learned = UserData.instance.learnedCount(signs);
+    final total = signs.length;
+    final done = total > 0 && learned == total;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: style.color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(
+            MaterialPageRoute(
+              // Words are split into topics (Time, People, ...); the rest open straight away.
+              builder: (_) =>
+                  mode == SignMode.word ? const TopicsScreen(mode: SignMode.word) : LessonScreen(mode: mode),
+            ),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(color: style.color, borderRadius: BorderRadius.circular(16)),
+                  alignment: Alignment.center,
+                  child: Icon(style.icon, color: Colors.white, size: 30),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Text(mode.title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+                          if (done) ...[
+                            const SizedBox(width: 6),
+                            Icon(Icons.verified_rounded, size: 18, color: style.color),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 2),
+                      Text('$learned of $total signs', style: ShadTheme.of(context).textTheme.muted),
+                      const SizedBox(height: 8),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(6),
+                        child: LinearProgressIndicator(
+                          value: total == 0 ? 0 : learned / total,
+                          minHeight: 8,
+                          color: style.color,
+                          backgroundColor: style.color.withValues(alpha: 0.18),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                _Peek(signs: signs.take(3).toList(), color: style.color),
+              ],
+            ),
+          ),
         ),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => LessonScreen(mode: mode))),
+      ),
+    );
+  }
+}
+
+/// Up to three overlapping sign thumbnails.
+class _Peek extends StatelessWidget {
+  const _Peek({required this.signs, required this.color});
+
+  final List<Sign> signs;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    const size = 34.0;
+    if (signs.isEmpty) return const SizedBox.shrink();
+    return SizedBox(
+      width: size + (signs.length - 1) * 18,
+      height: size,
+      child: Stack(
+        children: [
+          for (var i = 0; i < signs.length; i++)
+            Positioned(
+              left: i * 18.0,
+              child: Container(
+                width: size,
+                height: size,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
+                ),
+                child: ClipOval(child: SignImage(signs[i], fit: BoxFit.cover)),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -142,20 +370,18 @@ class _LessonCard extends StatelessWidget {
 
 class _QuizCard extends StatelessWidget {
   const _QuizCard({
-    required this.icon,
+    required this.emoji,
     required this.title,
     required this.subtitle,
     required this.type,
-    required this.color,
-    required this.onColor,
+    required this.colors,
   });
 
-  final IconData icon;
-  final Color color;
-  final Color onColor;
+  final String emoji;
   final String title;
   final String subtitle;
   final QuizType type;
+  final List<Color> colors;
 
   Future<void> _start(BuildContext context) async {
     final modes = type == QuizType.picture ? <SignMode?>[null, ...SignMode.values] : SignMode.values;
@@ -169,6 +395,7 @@ class _QuizCard extends StatelessWidget {
             Text('Choose a category', style: Theme.of(context).textTheme.titleMedium),
             for (final m in modes)
               ListTile(
+                leading: Text(m == null ? '🌟' : LearnStyle.of(m).emoji, style: const TextStyle(fontSize: 22)),
                 title: Text(m?.title ?? 'All signs'),
                 trailing: _BestScore(quizId: QuizScreen.quizId(type, m)),
                 onTap: () => Navigator.pop(context, (m,)),
@@ -178,19 +405,41 @@ class _QuizCard extends StatelessWidget {
       ),
     );
     if (mode == null || !context.mounted) return;
-    Navigator.of(context).push(MaterialPageRoute(builder: (_) => QuizScreen(type: type, mode: mode.$1)));
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => QuizScreen(type: type, mode: mode.$1),
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: ListTile(
-        contentPadding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
-        leading: _IconBadge(icon: icon, color: color, onColor: onColor),
-        title: Text(title),
-        subtitle: Text(subtitle),
-        trailing: const Icon(Icons.chevron_right),
-        onTap: () => _start(context),
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        ),
+        child: InkWell(
+          onTap: () => _start(context),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 32)),
+                const SizedBox(height: 12),
+                Text(
+                  title,
+                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

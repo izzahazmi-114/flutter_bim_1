@@ -98,10 +98,6 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SegmentedButton<SignMode>(
                   showSelectedIcon: false,
-                  style: SegmentedButton.styleFrom(
-                    selectedBackgroundColor: FeatureColors.of(context).recognize,
-                    selectedForegroundColor: Colors.white,
-                  ),
                   segments: [for (final m in SignMode.values) ButtonSegment(value: m, label: Text(m.title))],
                   selected: {mode},
                   onSelectionChanged: (s) => _cubit.setMode(s.first),

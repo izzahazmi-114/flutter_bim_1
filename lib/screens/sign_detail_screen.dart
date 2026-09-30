@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../theme/app_theme.dart';
 
 import '../models/sign.dart';
 import '../services/speech.dart';
@@ -21,7 +22,7 @@ class SignDetailScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         children: [
           ClipRRect(
-            borderRadius: BorderRadius.circular(16),
+            borderRadius: BorderRadius.circular(AppTheme.radius),
             child: Hero(tag: 'sign-${sign.key}', child: SignImage(sign)),
           ),
           const SizedBox(height: 16),

@@ -27,6 +27,7 @@ class _SignEditScreenState extends State<SignEditScreen> {
   late final _malay = TextEditingController(text: widget.row?['malay'] as String?);
   late final _english = TextEditingController(text: widget.row?['english'] as String?);
   late final _description = TextEditingController(text: widget.row?['description'] as String?);
+  late final _topic = TextEditingController(text: widget.row?['topic'] as String?);
   late final _sortOrder = TextEditingController(text: '${widget.row?['sort_order'] ?? 0}');
   late SignMode _mode = widget.row == null ? SignMode.word : SignMode.values.byName(widget.row!['category']);
   late bool _published = widget.row?['published'] as bool? ?? false;
@@ -86,6 +87,7 @@ class _SignEditScreenState extends State<SignEditScreen> {
         'malay': _malay.text.trim(),
         'english': _english.text.trim(),
         'description': _description.text.trim().isEmpty ? null : _description.text.trim(),
+        'topic': _topic.text.trim().isEmpty ? null : _topic.text.trim(),
         'sort_order': int.tryParse(_sortOrder.text.trim()) ?? 0,
         'published': _published,
         'recognizable': _recognizable,
@@ -155,7 +157,7 @@ class _SignEditScreenState extends State<SignEditScreen> {
 
   @override
   void dispose() {
-    for (final c in [_label, _malay, _english, _description, _sortOrder]) {
+    for (final c in [_label, _malay, _english, _description, _topic, _sortOrder]) {
       c.dispose();
     }
     super.dispose();
@@ -246,6 +248,19 @@ class _SignEditScreenState extends State<SignEditScreen> {
                 border: OutlineInputBorder(),
               ),
             ),
+            if (_mode == SignMode.word) ...[
+              const SizedBox(height: 12),
+              TextFormField(
+                controller: _topic,
+                textCapitalization: TextCapitalization.words,
+                decoration: const InputDecoration(
+                  labelText: 'Topic (optional)',
+                  hintText: 'e.g. Time, People, Place',
+                  helperText: 'Groups words in the Word lesson. Use the same spelling for the same topic.',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
             const SizedBox(height: 12),
             TextFormField(
               controller: _sortOrder,

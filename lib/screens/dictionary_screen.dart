@@ -72,9 +72,7 @@ class _DictionaryScreenState extends State<DictionaryScreen> {
                         child: ChoiceChip(
                           label: Text(m?.title ?? 'All'),
                           selected: _filter == m,
-                          selectedColor: colors.dictionary,
-                          labelStyle: _filter == m ? const TextStyle(color: BimColors.navy) : null,
-                          checkmarkColor: BimColors.navy,
+                          showCheckmark: false,
                           onSelected: (_) => setState(() => _filter = m),
                         ),
                       ),
