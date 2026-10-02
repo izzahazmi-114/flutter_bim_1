@@ -9,6 +9,8 @@ import 'screens/dictionary_screen.dart';
 import 'screens/learn_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recognize_screen.dart';
+import 'screens/achievements_screen.dart';
+import 'services/achievements.dart';
 import 'services/crash_report.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
@@ -24,6 +26,7 @@ Future<void> main() async {
   final prefs = await SharedPreferences.getInstance();
   await AppSettings.instance.init(prefs);
   await UserData.instance.init(prefs);
+  await Achievements.instance.init(prefs);
   runApp(const BimApp());
 }
 
@@ -70,10 +73,35 @@ class _HomeShellState extends State<HomeShell> {
   int _tab = 0;
   bool _checkedCrash = false;
 
+  bool _showingBadge = false;
+
   @override
   void initState() {
     super.initState();
     _checkCrash();
+    Achievements.instance.addListener(_showUnlocks);
+  }
+
+  @override
+  void dispose() {
+    Achievements.instance.removeListener(_showUnlocks);
+    super.dispose();
+  }
+
+  /// Celebrates new badges one at a time, on top of whatever screen is open.
+  Future<void> _showUnlocks() async {
+    if (_showingBadge) return;
+    _showingBadge = true;
+    // Let the action that unlocked it finish first (e.g. a quiz replacing
+    // its route with the results), so the dialog lands on the new screen.
+    await Future<void>.delayed(const Duration(milliseconds: 600));
+    while (true) {
+      final unlock = Achievements.instance.pending;
+      if (unlock == null || !mounted) break;
+      Achievements.instance.takePending();
+      await showAchievementUnlocked(context, unlock.achievement, unlock.level);
+    }
+    _showingBadge = false;
   }
 
   /// If the app crashed last time, show the report and open on the Dictionary

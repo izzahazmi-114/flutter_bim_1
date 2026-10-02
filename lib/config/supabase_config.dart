@@ -14,6 +14,9 @@ class SupabaseConfig {
         'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InNsYmZpZm9qdml0anlmYm16bWttIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTA2NDkxMTQsImV4cCI6MjEwNjIyNTExNH0.OGnV8E7ePvzYfH-Z4LF7Qm7g3_9gj1WI2jDZUM1RRqU',
   );
 
-  /// Public URL of a file in the 'sign-images' storage bucket.
-  static String signImageUrl(String path) => '$url/storage/v1/object/public/sign-images/$path';
+  /// Public URL of a file in the 'sign-images' storage bucket. Each path
+  /// segment is percent-encoded, since older uploads have spaces in their
+  /// names (e.g. "word/saya sayang awak_123.jpg").
+  static String signImageUrl(String path) =>
+      '$url/storage/v1/object/public/sign-images/${path.split('/').map(Uri.encodeComponent).join('/')}';
 }

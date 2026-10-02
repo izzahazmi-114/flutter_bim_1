@@ -1,12 +1,14 @@
 import 'package:flutter/material.dart';
 
 import '../models/sign.dart';
+import '../services/achievements.dart';
 import '../services/app_settings.dart';
 import '../services/sign_repository.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import 'achievements_screen.dart';
 import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
 import 'history_screen.dart';
@@ -44,6 +46,7 @@ class ProfileScreen extends StatelessWidget {
                 );
               },
             ),
+            const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _BadgesCard()),
             const SizedBox(height: 8),
             ListTile(
               leading: const Icon(Icons.star_outline),
@@ -242,6 +245,57 @@ class _ProfileHeader extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Badge count and the latest unlocked medals; opens [AchievementsScreen].
+class _BadgesCard extends StatelessWidget {
+  const _BadgesCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final service = Achievements.instance;
+    return ListenableBuilder(
+      listenable: service,
+      builder: (context, _) {
+        final unlocked = service.all.where((a) => service.levelOf(a) > 0).toList();
+        return Card(
+          margin: EdgeInsets.zero,
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const AchievementsScreen())),
+            child: Padding(
+              padding: const EdgeInsets.all(14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('🏅 Badges', style: theme.textTheme.titleMedium),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${unlocked.length} of ${service.all.length} unlocked',
+                          style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                        ),
+                      ],
+                    ),
+                  ),
+                  for (final a in unlocked.take(4))
+                    Padding(
+                      padding: const EdgeInsets.only(left: 4),
+                      child: AchievementMedal(a, level: service.levelOf(a), size: 34),
+                    ),
+                  const SizedBox(width: 4),
+                  const Icon(Icons.chevron_right),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

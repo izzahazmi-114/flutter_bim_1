@@ -76,7 +76,9 @@ class _SignEditScreenState extends State<SignEditScreen> {
     try {
       if (_newImage != null) {
         // New name every time, so phones don't keep showing a cached old picture.
-        uploaded = '${_mode.name}/${label.toLowerCase()}_${DateTime.now().millisecondsSinceEpoch}.$_newImageExt';
+        // Only a-z, 0-9 and _ in the name: spaces broke the picture's URL.
+        final safe = label.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '_');
+        uploaded = '${_mode.name}/${safe}_${DateTime.now().millisecondsSinceEpoch}.$_newImageExt';
         await _db.storage.from(_bucket).uploadBinary(
               uploaded,
               _newImage!,

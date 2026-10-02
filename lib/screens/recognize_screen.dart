@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../cubits/frame_cubit.dart';
@@ -30,6 +33,14 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
   late final _cubit = RecognitionCubit(mode: widget.target?.mode ?? widget.initialMode);
   String _text = '';
 
+  /// Add each recognised sign to the sentence automatically.
+  bool _auto = true;
+  Timer? _autoTimer;
+
+  /// How long a sign must stay recognised before it is added, so signs that
+  /// flash past while moving between letters are skipped.
+  static const _autoHold = Duration(milliseconds: 700);
+
   @override
   void initState() {
     super.initState();
@@ -38,6 +49,7 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
 
   void _onStable(Sign sign) {
     UserData.instance.recordActivity();
+    UserData.instance.recordRecognition(sign, _cubit.frames.state.confidence ?? 0);
     final target = widget.target;
     if (target != null) {
       if (sign.key == target.key) UserData.instance.markLearned(sign);
@@ -50,14 +62,26 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
     final state = _cubit.state;
     final label = state.stableLabel;
     if (label == null) return;
+    HapticFeedback.selectionClick();
     setState(() {
       final joiner = _text.isEmpty || state.mode == SignMode.alphabet ? '' : ' ';
       _text = '$_text$joiner${state.stableSign?.malay ?? label}';
     });
   }
 
+  /// Auto mode: add the sign once it has been held for [_autoHold]. The same
+  /// sign is added again only after the hand relaxes or changes sign.
+  void _onLabelChanged(String? label) {
+    _autoTimer?.cancel();
+    if (!_auto || widget.target != null || label == null) return;
+    _autoTimer = Timer(_autoHold, () {
+      if (mounted && _cubit.state.stableLabel == label) _append();
+    });
+  }
+
   @override
   void dispose() {
+    _autoTimer?.cancel();
     _cubit.close();
     super.dispose();
   }
@@ -70,9 +94,17 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
         BlocProvider.value(value: _cubit),
         BlocProvider.value(value: _cubit.frames),
       ],
-      child: BlocListener<RecognitionCubit, RecognitionState>(
-        listenWhen: (p, c) => c.stableSign != null && p.stableSign != c.stableSign,
-        listener: (context, state) => _onStable(state.stableSign!),
+      child: MultiBlocListener(
+        listeners: [
+          BlocListener<RecognitionCubit, RecognitionState>(
+            listenWhen: (p, c) => c.stableSign != null && p.stableSign != c.stableSign,
+            listener: (context, state) => _onStable(state.stableSign!),
+          ),
+          BlocListener<RecognitionCubit, RecognitionState>(
+            listenWhen: (p, c) => p.stableLabel != c.stableLabel,
+            listener: (context, state) => _onLabelChanged(state.stableLabel),
+          ),
+        ],
         child: Scaffold(
           body: SafeArea(
             bottom: false,
@@ -86,6 +118,11 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
                 _ResultPanel(
                   target: target,
                   text: target == null ? _text : null,
+                  auto: _auto,
+                  onAuto: (v) => setState(() {
+                    _auto = v;
+                    if (!v) _autoTimer?.cancel();
+                  }),
                   onAppend: _append,
                   onBackspace: () => setState(() {
                     if (_text.isEmpty) return;
@@ -250,6 +287,8 @@ class _ResultPanel extends StatelessWidget {
   const _ResultPanel({
     required this.target,
     required this.text,
+    required this.auto,
+    required this.onAuto,
     required this.onAppend,
     required this.onBackspace,
     required this.onClear,
@@ -257,6 +296,8 @@ class _ResultPanel extends StatelessWidget {
 
   final Sign? target;
   final String? text;
+  final bool auto;
+  final ValueChanged<bool> onAuto;
   final VoidCallback onAppend;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
@@ -341,7 +382,8 @@ class _ResultPanel extends StatelessWidget {
                 color: color,
                 onTap: stable == null ? null : () => Speech.instance.speak(sign?.spoken ?? stable),
               ),
-              if (text != null) ...[
+              // Manual add only when auto mode is off.
+              if (text != null && !auto) ...[
                 const SizedBox(width: 8),
                 _CircleAction(
                   icon: Icons.add_rounded,
@@ -355,7 +397,7 @@ class _ResultPanel extends StatelessWidget {
           ),
           if (text != null) ...[
             const SizedBox(height: 10),
-            _SentenceBar(text: text!, onBackspace: onBackspace, onClear: onClear),
+            _SentenceBar(text: text!, auto: auto, onAuto: onAuto, onBackspace: onBackspace, onClear: onClear),
           ],
         ],
       ),
@@ -433,9 +475,17 @@ class _CircleAction extends StatelessWidget {
 
 /// Text built from recognised signs, with edit and speak buttons.
 class _SentenceBar extends StatelessWidget {
-  const _SentenceBar({required this.text, required this.onBackspace, required this.onClear});
+  const _SentenceBar({
+    required this.text,
+    required this.auto,
+    required this.onAuto,
+    required this.onBackspace,
+    required this.onClear,
+  });
 
   final String text;
+  final bool auto;
+  final ValueChanged<bool> onAuto;
   final VoidCallback onBackspace;
   final VoidCallback onClear;
 
@@ -444,38 +494,101 @@ class _SentenceBar extends StatelessWidget {
     final theme = Theme.of(context);
     final empty = text.isEmpty;
     return Container(
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 4),
       decoration: BoxDecoration(
         color: theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(16),
       ),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('💬 ', style: TextStyle(fontSize: 16)),
-          Expanded(
-            child: Text(
-              empty ? 'Tap + to add signs' : text,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: empty ? theme.textTheme.bodyMedium : const TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+          // Full width, wraps onto up to 3 lines and scrolls; reverse keeps the
+          // newest signs (the end) in view.
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 30, maxHeight: 96),
+            child: SingleChildScrollView(
+              reverse: true,
+              child: SizedBox(
+                width: double.infinity,
+                child: Text(
+                  empty ? (auto ? 'Your sentence will appear here…' : 'Tap + to add signs…') : text,
+                  style: empty
+                      ? theme.textTheme.bodyLarge?.copyWith(color: theme.colorScheme.onSurfaceVariant)
+                      : TextStyle(
+                          fontSize: 22,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: theme.colorScheme.onSurface,
+                        ),
+                ),
+              ),
             ),
           ),
-          IconButton(
-            tooltip: 'Delete',
-            icon: const Icon(Icons.backspace_outlined, size: 20),
-            onPressed: empty ? null : onBackspace,
-          ),
-          IconButton(
-            tooltip: 'Clear',
-            icon: const Icon(Icons.close_rounded, size: 20),
-            onPressed: empty ? null : onClear,
-          ),
-          IconButton(
-            tooltip: 'Speak sentence',
-            icon: const Icon(Icons.record_voice_over_rounded, size: 20),
-            onPressed: empty ? null : () => Speech.instance.speak(text),
+          Row(
+            children: [
+              _AutoChip(value: auto, onChanged: onAuto),
+              const Spacer(),
+              IconButton(
+                tooltip: 'Delete',
+                icon: const Icon(Icons.backspace_outlined, size: 20),
+                onPressed: empty ? null : onBackspace,
+              ),
+              IconButton(
+                tooltip: 'Clear',
+                icon: const Icon(Icons.close_rounded, size: 20),
+                onPressed: empty ? null : onClear,
+              ),
+              IconButton(
+                tooltip: 'Speak sentence',
+                icon: const Icon(Icons.record_voice_over_rounded, size: 20),
+                onPressed: empty ? null : () => Speech.instance.speak(text),
+              ),
+            ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Auto / manual switch for building the sentence.
+class _AutoChip extends StatelessWidget {
+  const _AutoChip({required this.value, required this.onChanged});
+
+  final bool value;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    const green = Color(0xFF16A34A);
+    return Tooltip(
+      message: value ? 'Signs are added automatically. Tap to add manually.' : 'Tap to add signs automatically',
+      child: Material(
+        color: value ? green : Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(999),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(999),
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  value ? Icons.auto_awesome_rounded : Icons.touch_app_rounded,
+                  size: 14,
+                  color: value ? Colors.white : green,
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  value ? 'Auto' : 'Manual',
+                  style: TextStyle(color: value ? Colors.white : green, fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

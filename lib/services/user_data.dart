@@ -36,6 +36,8 @@ class UserData extends ChangeNotifier {
   late List<HistoryEntry> _history;
   late Map<String, int> _bestScores;
   late Set<String> _activeDays;
+  late Map<String, int> _stats;
+  late Set<String> _recognized;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -47,6 +49,9 @@ class UserData extends ChangeNotifier {
     _bestScores = (jsonDecode(prefs.getString('bestScores') ?? '{}') as Map<String, dynamic>)
         .map((k, v) => MapEntry(k, v as int));
     _activeDays = (prefs.getStringList('activeDays') ?? []).toSet();
+    _stats = (jsonDecode(prefs.getString('stats') ?? '{}') as Map<String, dynamic>)
+        .map((k, v) => MapEntry(k, v as int));
+    _recognized = (prefs.getStringList('recognized') ?? []).toSet();
   }
 
   // ---- Favorites -----------------------------------------------------------
@@ -111,12 +116,53 @@ class UserData extends ChangeNotifier {
   /// Saves the score and returns true if it is a new best.
   bool recordScore(String quizId, int percent) {
     recordActivity();
+    _bumpStat('quizzes');
+    if (percent == 100) _bumpStat('perfectQuizzes');
     final prev = _bestScores[quizId];
     if (prev != null && prev >= percent) return false;
     _bestScores[quizId] = percent;
     _prefs.setString('bestScores', jsonEncode(_bestScores));
     notifyListeners();
     return true;
+  }
+
+  // ---- Lifetime stats (for badges) ----------------------------------------
+  // Kept apart from [history], which is capped and can be cleared.
+
+  /// A lifetime counter, e.g. 'recognitions', 'confidentRecognitions',
+  /// 'quizzes', 'perfectQuizzes', 'nightOwl', 'earlyBird'.
+  int stat(String name) => _stats[name] ?? 0;
+
+  /// Keys of every sign the camera has ever recognised.
+  Set<String> get recognized => Set.unmodifiable(_recognized);
+
+  /// Learned signs (keys).
+  Set<String> get learned => Set.unmodifiable(_learned);
+
+  String? _lastRecognized;
+  DateTime? _lastRecognizedAt;
+
+  /// Counts a camera recognition, whether or not history is saved.
+  void recordRecognition(Sign s, double confidence) {
+    final now = DateTime.now();
+    // Same rule as history: holding one sign counts once.
+    if (_lastRecognized == s.key && now.difference(_lastRecognizedAt!).inSeconds < 10) return;
+    _lastRecognized = s.key;
+    _lastRecognizedAt = now;
+    _bumpStat('recognitions', save: false);
+    if (confidence >= 0.9) _bumpStat('confidentRecognitions', save: false);
+    if (_recognized.add(s.key)) _prefs.setStringList('recognized', _recognized.toList());
+    _saveStats();
+  }
+
+  void _bumpStat(String name, {bool save = true}) {
+    _stats[name] = stat(name) + 1;
+    if (save) _saveStats();
+  }
+
+  void _saveStats() {
+    _prefs.setString('stats', jsonEncode(_stats));
+    notifyListeners();
   }
 
   // ---- Streak --------------------------------------------------------------
@@ -137,10 +183,28 @@ class UserData extends ChangeNotifier {
 
   /// Marks today as active (cheap to call often; saves once per day).
   void recordActivity() {
+    final hour = DateTime.now().hour;
+    if (hour >= 22 && stat('nightOwl') == 0) _bumpStat('nightOwl');
+    if (hour < 7 && stat('earlyBird') == 0) _bumpStat('earlyBird');
     if (_activeDays.add(_dayKey(_today()))) {
       _prefs.setStringList('activeDays', _activeDays.toList());
       notifyListeners();
     }
+  }
+
+  List<DateTime> get _sortedActiveDays => _activeDays.map(DateTime.parse).toList()..sort();
+
+  /// True if the user was active on a Saturday and the Sunday after it.
+  bool get hadActiveWeekend => _sortedActiveDays.any(
+      (d) => d.weekday == DateTime.saturday && isActiveOn(DateTime(d.year, d.month, d.day + 1)));
+
+  /// True if the user ever came back after 7 or more days away.
+  bool get cameBack {
+    final days = _sortedActiveDays;
+    for (var i = 1; i < days.length; i++) {
+      if (days[i].difference(days[i - 1]).inDays > 7) return true;
+    }
+    return false;
   }
 
   /// Consecutive active days up to today. Still counts until the end of
@@ -158,7 +222,7 @@ class UserData extends ChangeNotifier {
 
   /// Longest run of consecutive active days ever.
   int get bestStreak {
-    final days = _activeDays.map(DateTime.parse).toList()..sort();
+    final days = _sortedActiveDays;
     var best = 0, run = 0;
     DateTime? prev;
     for (final d in days) {
