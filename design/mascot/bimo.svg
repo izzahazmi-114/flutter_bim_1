@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Bimo, the BIM Sign mascot: a friendly hand.
+  Made for importing into the Rive editor. Every part is its own named
+  group so it can be rigged and animated separately. Hidden parts
+  (opacity 0) are alternative expressions to switch on in animations.
+  Colours match BimColors / LearnStyle in lib/theme.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480">
+  <g id="bimo">
+    <ellipse id="shadow" cx="200" cy="452" rx="92" ry="12" fill="#0F172A" opacity="0.12"/>
+
+    <!-- Legs: rotate from the hips (top of each leg) for walking / jumping -->
+    <g id="leg_left">
+      <rect x="160" y="360" width="22" height="70" rx="11" fill="#0F172A"/>
+      <ellipse id="shoe_left" cx="164" cy="434" rx="26" ry="14" fill="#2563EB"/>
+      <ellipse cx="156" cy="429" rx="9" ry="4" fill="#FFFFFF" opacity="0.5"/>
+    </g>
+    <g id="leg_right">
+      <rect x="218" y="360" width="22" height="70" rx="11" fill="#0F172A"/>
+      <ellipse id="shoe_right" cx="236" cy="434" rx="26" ry="14" fill="#2563EB"/>
+      <ellipse cx="244" cy="429" rx="9" ry="4" fill="#FFFFFF" opacity="0.5"/>
+    </g>
+
+    <g id="body">
+      <!-- Fingers sit behind the palm; bone them from the base to bend or wiggle -->
+      <g id="fingers">
+        <g id="finger_index">
+          <rect x="114" y="96" width="42" height="150" rx="21" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+          <ellipse id="nail_index" cx="135" cy="116" rx="11" ry="9" fill="#CCFBF1"/>
+        </g>
+        <g id="finger_middle">
+          <rect x="158" y="70" width="42" height="170" rx="21" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+          <ellipse id="nail_middle" cx="179" cy="90" rx="11" ry="9" fill="#CCFBF1"/>
+        </g>
+        <g id="finger_ring">
+          <rect x="202" y="80" width="42" height="160" rx="21" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+          <ellipse id="nail_ring" cx="223" cy="100" rx="11" ry="9" fill="#CCFBF1"/>
+        </g>
+        <g id="finger_pinky">
+          <rect x="246" y="112" width="38" height="130" rx="19" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+          <ellipse id="nail_pinky" cx="265" cy="131" rx="10" ry="8" fill="#CCFBF1"/>
+        </g>
+      </g>
+
+      <!-- Thumb: pivot near (122, 300) to wave or give a thumbs up -->
+      <g id="thumb" transform="rotate(-38 122 300)">
+        <rect x="100" y="196" width="44" height="120" rx="22" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+        <ellipse id="nail_thumb" cx="122" cy="216" rx="11" ry="9" fill="#CCFBF1"/>
+      </g>
+
+      <rect id="palm" x="106" y="196" width="190" height="180" rx="72" fill="#14B8A6" stroke="#0F766E" stroke-width="6"/>
+      <ellipse id="palm_shine" cx="146" cy="232" rx="20" ry="11" fill="#FFFFFF" opacity="0.3" transform="rotate(-25 146 232)"/>
+
+      <g id="face">
+        <g id="cheeks">
+          <ellipse id="cheek_left" cx="146" cy="312" rx="16" ry="10" fill="#FDA4AF" opacity="0.9"/>
+          <ellipse id="cheek_right" cx="256" cy="312" rx="16" ry="10" fill="#FDA4AF" opacity="0.9"/>
+        </g>
+
+        <!-- Eyes: move the pupils to look around; scale eye_* on Y to blink -->
+        <g id="eye_left">
+          <ellipse id="eye_left_white" cx="168" cy="276" rx="17" ry="21" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <g id="pupil_left">
+            <circle cx="171" cy="279" r="10" fill="#0F172A"/>
+            <circle cx="175" cy="274" r="3.5" fill="#FFFFFF"/>
+          </g>
+        </g>
+        <g id="eye_right">
+          <ellipse id="eye_right_white" cx="234" cy="276" rx="17" ry="21" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <g id="pupil_right">
+            <circle cx="237" cy="279" r="10" fill="#0F172A"/>
+            <circle cx="241" cy="274" r="3.5" fill="#FFFFFF"/>
+          </g>
+        </g>
+
+        <!-- Alternative eyes (hidden): turn on for happy / sleepy -->
+        <g id="eyes_happy" opacity="0">
+          <path d="M152 282 Q168 262 184 282" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+          <path d="M218 282 Q234 262 250 282" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g id="eyes_sleepy" opacity="0">
+          <path d="M152 276 Q168 290 184 276" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+          <path d="M218 276 Q234 290 250 276" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+        </g>
+
+        <!-- Brows (hidden): turn on and tilt for sad / surprised -->
+        <g id="brows" opacity="0">
+          <path id="brow_left" d="M152 246 L182 240" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+          <path id="brow_right" d="M220 240 L250 246" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Mouths: only mouth_smile is visible by default -->
+        <path id="mouth_smile" d="M184 314 Q201 332 218 314" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        <g id="mouth_open" opacity="0">
+          <path d="M180 310 Q201 350 222 310 Z" fill="#0F172A" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse id="tongue" cx="201" cy="328" rx="9" ry="6" fill="#FB7185"/>
+        </g>
+        <path id="mouth_sad" d="M186 326 Q201 312 216 326" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round" opacity="0"/>
+        <ellipse id="mouth_o" cx="201" cy="320" rx="8" ry="10" fill="#0F172A" opacity="0"/>
+      </g>
+    </g>
+
+    <!-- Extras (hidden) -->
+    <g id="sparkles" opacity="0">
+      <path d="M70 120 L76 136 L92 142 L76 148 L70 164 L64 148 L48 142 L64 136 Z" fill="#FACC15"/>
+      <path d="M330 90 L335 102 L347 107 L335 112 L330 124 L325 112 L313 107 L325 102 Z" fill="#FACC15"/>
+      <path d="M336 210 L340 219 L349 223 L340 227 L336 236 L332 227 L323 223 L332 219 Z" fill="#8B5CF6"/>
+    </g>
+    <g id="zzz" opacity="0" fill="#2563EB" font-family="Arial, sans-serif" font-weight="bold">
+      <text x="300" y="100" font-size="34">Z</text>
+      <text x="328" y="66" font-size="24">z</text>
+      <text x="348" y="42" font-size="18">z</text>
+    </g>
+    <g id="sweat" opacity="0">
+      <path d="M276 222 Q264 246 276 254 Q288 246 276 222 Z" fill="#7DD3FC" stroke="#0EA5E9" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

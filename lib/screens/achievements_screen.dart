@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/achievement.dart';
 import '../services/achievements.dart';
+import '../widgets/mascot.dart';
 
 /// All badges: unlocked ones in colour, locked ones greyed out with progress.
 class AchievementsScreen extends StatelessWidget {
@@ -187,7 +188,14 @@ Future<void> showAchievementUnlocked(BuildContext context, Achievement a, int le
               duration: const Duration(milliseconds: 600),
               curve: Curves.elasticOut,
               builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-              child: AchievementMedal(a, level: level, size: 96),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Mascot(size: 110, celebrateOnStart: true),
+                  const SizedBox(width: 8),
+                  AchievementMedal(a, level: level, size: 96),
+                ],
+              ),
             ),
             const SizedBox(height: 16),
             Text(a.title, style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),

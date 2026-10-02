@@ -10,6 +10,7 @@ import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
+import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_image.dart';
 
@@ -359,7 +360,26 @@ class QuizResultScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          const SizedBox(height: 16),
+          Center(
+            child: Mascot(
+              size: 130,
+              mood: percent >= 80 ? MascotMood.happy : percent >= 50 ? MascotMood.idle : MascotMood.sad,
+              celebrateOnStart: percent >= 80,
+            ),
+          ),
+          Center(
+            child: Text(
+              percent == 100
+                  ? 'Perfect! Bimo is so proud 🎉'
+                  : percent >= 80
+                  ? 'Hebat! Great job!'
+                  : percent >= 50
+                  ? 'Not bad — keep practising!'
+                  : "Don't give up, try again!",
+              style: theme.textTheme.titleMedium,
+            ),
+          ),
+          const SizedBox(height: 8),
           Center(
             child: Text('$percent%', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold)),
           ),

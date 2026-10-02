@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/user_data.dart';
+import 'mascot.dart';
 
 /// Daily streak: flame + count, a message, and the last 7 days as dots.
 /// Rebuild it inside a listener on [UserData].
@@ -64,6 +65,8 @@ class StreakCard extends StatelessWidget {
                     Text('best', style: theme.textTheme.bodySmall),
                   ],
                 ),
+              const SizedBox(width: 8),
+              Mascot(size: 64, mood: data.activeToday ? MascotMood.happy : MascotMood.sleepy),
             ],
           ),
           const SizedBox(height: 14),
