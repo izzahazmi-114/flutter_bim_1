@@ -150,6 +150,21 @@ class UserData extends ChangeNotifier {
     return best;
   }
 
+  // ---- Spell it (fingerspelling to the camera) -----------------------------
+  /// Most words spelled in one 60 s run.
+  int get spellRunBestWords => _bestScores['spellrun:words'] ?? 0;
+
+  /// Saves a finished run and returns true if it is a new best.
+  bool recordSpellRun({required int words, required int letters}) {
+    recordActivity();
+    _bumpStat('spellRuns');
+    if (words <= spellRunBestWords) return false;
+    _bestScores['spellrun:words'] = words;
+    _prefs.setString('bestScores', jsonEncode(_bestScores));
+    notifyListeners();
+    return true;
+  }
+
   // ---- Lifetime stats (for badges) ----------------------------------------
   // Kept apart from [history], which is capped and can be cleared.
 

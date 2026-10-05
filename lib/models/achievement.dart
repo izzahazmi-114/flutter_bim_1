@@ -231,6 +231,16 @@ class Achievement {
         value: data.speedRunTopSpeed ~/ 10,
       ),
 
+      Achievement(
+        id: 'fast_fingers',
+        title: 'Fast Fingers',
+        emoji: '🤟',
+        color: const Color(0xFFEC4899),
+        describe: (n) => 'Fingerspell $n words to the camera in one minute',
+        targets: const [3, 6, 10],
+        value: data.spellRunBestWords,
+      ),
+
       // ---- Hidden
       Achievement(
         id: 'night_owl',

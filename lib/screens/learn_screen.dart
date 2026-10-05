@@ -487,7 +487,7 @@ class _SpeedRunCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Read fingerspelling as it gets faster',
+                        'Read and spell fingerspelling, fast',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
                       ),
                     ],

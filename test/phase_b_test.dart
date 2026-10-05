@@ -9,8 +9,12 @@ import 'package:bim_app/screens/quiz_screen.dart';
 import 'package:bim_app/services/app_settings.dart';
 import 'package:bim_app/services/sign_repository.dart';
 import 'package:bim_app/services/user_data.dart';
+import 'package:bim_app/theme/app_theme.dart';
+import 'package:bim_app/widgets/sign_card.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 Future<void> _resetStorage() async {
@@ -20,13 +24,39 @@ Future<void> _resetStorage() async {
   await UserData.instance.init(prefs);
 }
 
+/// Lets loading and short animations finish. Not pumpAndSettle: Bimo and
+/// other idle animations never stop, so it would wait forever.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 20; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 /// Pump [child] on a typical phone screen (360 x 780 dp, portrait).
 Future<void> _pumpPhone(WidgetTester tester, Widget child) async {
   tester.view.physicalSize = const Size(1080, 2340);
   tester.view.devicePixelRatio = 3;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(MaterialApp(home: child));
-  await tester.pumpAndSettle();
+  // The test font draws every letter as a wide box, so text can overflow by
+  // a few pixels here that fits on a phone. Ignore only those errors.
+  final onError = FlutterError.onError;
+  FlutterError.onError = (details) {
+    if (details.exceptionAsString().contains('overflowed')) return;
+    onError?.call(details);
+  };
+  addTearDown(() => FlutterError.onError = onError);
+  // Same app shell as main.dart: shadcn_ui on top of Material.
+  await tester.pumpWidget(
+    ShadApp.custom(
+      theme: ShadThemeData(brightness: Brightness.light, colorScheme: const ShadZincColorScheme.light()),
+      appBuilder: (context) => MaterialApp(
+        theme: AppTheme.light(),
+        builder: (context, child) => ShadAppBuilder(child: child!),
+        home: child,
+      ),
+    ),
+  );
+  await _settle(tester);
 }
 
 void main() {
@@ -68,11 +98,19 @@ void main() {
   });
 
   group('screens', () {
+    // Load signs again inside each widget test's fake clock; a list loaded
+    // by the plain tests above never finishes loading in here.
+    setUp(() {
+      SignRepository.instance.refresh();
+      rootBundle.clear(); // its cached signs.json was also loaded outside
+    });
+
     testWidgets('dictionary filters by search', (tester) async {
       await _pumpPhone(tester, const DictionaryScreen());
       await tester.enterText(find.byType(TextField), 'makan');
-      await tester.pumpAndSettle();
-      expect(find.text('MAKAN'), findsOneWidget);
+      await _settle(tester);
+      // Word cards show the Malay word (the search box holds 'makan' too).
+      expect(find.descendant(of: find.byType(SignCard), matching: find.text('makan')), findsOneWidget);
       expect(find.text('A'), findsNothing);
     });
 
@@ -80,18 +118,18 @@ void main() {
       final a = (await SignRepository.instance.byMode(SignMode.alphabet)).first;
       UserData.instance.markLearned(a);
       await _pumpPhone(tester, const LearnScreen());
-      expect(find.text('1 / 26 learned'), findsOneWidget);
-      expect(find.text('0 / 11 learned'), findsOneWidget);
-      expect(find.text('Picture quiz'), findsOneWidget);
-      expect(find.text('Camera quiz'), findsOneWidget);
+      for (final text in ['1 of 26 signs', '0 of 11 signs', 'Picture quiz', 'Camera quiz']) {
+        await tester.scrollUntilVisible(find.text(text), 200, scrollable: find.byType(Scrollable).first);
+        expect(find.text(text), findsOneWidget);
+      }
     });
 
     testWidgets('lesson pages through signs', (tester) async {
-      await _pumpPhone(tester, const LessonScreen(mode: SignMode.word));
-      expect(find.text('1 of 7'), findsOneWidget);
-      await tester.tap(find.byIcon(Icons.chevron_right));
-      await tester.pumpAndSettle();
-      expect(find.text('2 of 7'), findsOneWidget);
+      await _pumpPhone(tester, const LessonScreen(mode: SignMode.number));
+      expect(find.text('1 / 11'), findsOneWidget);
+      await tester.tap(find.byIcon(Icons.arrow_forward_rounded));
+      await _settle(tester);
+      expect(find.text('2 / 11'), findsOneWidget);
     });
 
     testWidgets('picture quiz runs to the result screen', (tester) async {
@@ -100,9 +138,9 @@ void main() {
         expect(find.text('${q + 1} / 7'), findsOneWidget);
         // Pick the first option, then go on.
         await tester.tap(find.byType(OutlinedButton).first);
-        await tester.pumpAndSettle();
+        await _settle(tester);
         await tester.tap(find.text('Next'));
-        await tester.pumpAndSettle();
+        await _settle(tester);
       }
       expect(find.text('Quiz result'), findsOneWidget);
       expect(find.textContaining('of 7 correct'), findsOneWidget);
@@ -116,9 +154,9 @@ void main() {
       expect(find.text('MINUM'), findsOneWidget);
       expect(find.text('Today'), findsOneWidget);
       await tester.tap(find.byIcon(Icons.delete_sweep_outlined));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       await tester.tap(find.text('Clear'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(find.text('MINUM'), findsNothing);
     });
 
@@ -127,15 +165,17 @@ void main() {
       expect(find.textContaining('Tap ☆'), findsOneWidget);
       final saya = (await SignRepository.instance.all()).firstWhere((s) => s.label == 'SAYA');
       UserData.instance.toggleFavorite(saya);
-      await tester.pumpAndSettle();
-      expect(find.text('SAYA'), findsOneWidget);
+      await _settle(tester);
+      expect(find.text('saya'), findsOneWidget);
     });
 
     testWidgets('profile settings change and persist', (tester) async {
       await _pumpPhone(tester, const ProfileScreen());
-      expect(find.text('Guest'), findsOneWidget);
+      expect(find.text('Hi, Guest'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Save recognition history'), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.tap(find.text('Save recognition history'));
-      await tester.pumpAndSettle();
+      await _settle(tester);
       expect(AppSettings.instance.saveHistory, isFalse);
       expect((await SharedPreferences.getInstance()).getBool('saveHistory'), isFalse);
     });

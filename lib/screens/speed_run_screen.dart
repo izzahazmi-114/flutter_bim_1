@@ -13,6 +13,7 @@ import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
+import 'spell_run_screen.dart';
 
 /// Fingerspelling reception practice: a word is flashed letter by letter and
 /// the user types what they saw. Each word read correctly speeds up the
@@ -337,8 +338,25 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
         FilledButton.icon(
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
           icon: const Icon(Icons.bolt_rounded),
-          label: const Text('Start', style: TextStyle(fontSize: 18)),
+          label: const Text('Read it — watch & type', style: TextStyle(fontSize: 16)),
           onPressed: _words.isEmpty ? null : _start,
+        ),
+        const SizedBox(height: 12),
+        FilledButton.tonalIcon(
+          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
+          icon: const Icon(Icons.back_hand_rounded),
+          label: const Text('Spell it — sign to the camera', style: TextStyle(fontSize: 16)),
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpellRunScreen())),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 6),
+          child: Text(
+            data.spellRunBestWords > 0
+                ? 'Spell it best: ${data.spellRunBestWords} words in a minute'
+                : 'Fingerspell as many words as you can in a minute',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall,
+          ),
         ),
       ],
     );

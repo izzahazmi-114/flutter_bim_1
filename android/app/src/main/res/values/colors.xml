@@ -2,4 +2,5 @@
 <resources>
     <!-- Same as SplashScreen.lightBackground (BimColors.lightBlue) -->
     <color name="splash_background">#E0F2FE</color>
+	<color name="ic_launcher_background">#E0F2FE</color>
 </resources>
