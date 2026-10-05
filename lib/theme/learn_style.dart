@@ -43,6 +43,12 @@ class LearnStyle {
     'colour': LearnStyle(Color(0xFFD946EF), Icons.palette_rounded, '🎨'),
     'color': LearnStyle(Color(0xFFD946EF), Icons.palette_rounded, '🎨'),
     'animal': LearnStyle(Color(0xFF84CC16), Icons.pets_rounded, '🐾'),
+    'transport': LearnStyle(Color(0xFF0EA5E9), Icons.directions_bus_rounded, '🚌'),
+    'questions': LearnStyle(Color(0xFFF59E0B), Icons.help_rounded, '❓'),
+    'weather': LearnStyle(Color(0xFF38BDF8), Icons.wb_cloudy_rounded, '🌦️'),
+    'actions': LearnStyle(Color(0xFF14B8A6), Icons.directions_run_rounded, '🏃'),
+    'describing': LearnStyle(Color(0xFFA855F7), Icons.auto_awesome_rounded, '✨'),
+    'things': LearnStyle(Color(0xFF64748B), Icons.category_rounded, '📦'),
     'animals': LearnStyle(Color(0xFF84CC16), Icons.pets_rounded, '🐾'),
   };
 

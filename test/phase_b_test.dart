@@ -60,10 +60,10 @@ void main() {
       expect(UserData.instance.bestScore('picture:all'), 60);
     });
 
-    test('dictionary has 44 signs with unique keys', () async {
+    test('dictionary has 146 signs with unique keys', () async {
       final signs = await SignRepository.instance.all();
-      expect(signs.length, 44);
-      expect(signs.map((s) => s.key).toSet().length, 44);
+      expect(signs.length, 146);
+      expect(signs.map((s) => s.key).toSet().length, 146);
     });
   });
 

@@ -25,6 +25,9 @@ class AppSettings extends ChangeNotifier {
   double get minConfidence => _prefs.getDouble('minConfidence') ?? 0.7;
   set minConfidence(double v) => _set(() => _prefs.setDouble('minConfidence', v));
 
+  bool get soundEffects => _prefs.getBool('soundEffects') ?? true;
+  set soundEffects(bool v) => _set(() => _prefs.setBool('soundEffects', v));
+
   bool get saveHistory => _prefs.getBool('saveHistory') ?? true;
   set saveHistory(bool v) => _set(() => _prefs.setBool('saveHistory', v));
 

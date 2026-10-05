@@ -8,6 +8,7 @@ import '../cubits/frame_cubit.dart';
 import '../cubits/recognition_cubit.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
+import '../services/sfx.dart';
 import '../services/app_settings.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
@@ -52,7 +53,10 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
     UserData.instance.recordRecognition(sign, _cubit.frames.state.confidence ?? 0);
     final target = widget.target;
     if (target != null) {
-      if (sign.key == target.key) UserData.instance.markLearned(sign);
+      if (sign.key == target.key) {
+        Sfx.play(Sound.correct);
+        UserData.instance.markLearned(sign);
+      }
     } else if (AppSettings.instance.saveHistory) {
       UserData.instance.addHistory(sign, _cubit.frames.state.confidence ?? 0);
     }

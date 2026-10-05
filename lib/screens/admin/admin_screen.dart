@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../services/admin_auth.dart';
 import 'manage_signs_screen.dart';
+import 'manage_speed_run_words_screen.dart';
 import 'record_samples_screen.dart';
 
 /// Admin area: login form, then admin tools.
@@ -42,6 +43,14 @@ class _AdminHome extends StatelessWidget {
           subtitle: const Text('Add, edit, publish and delete dictionary words'),
           trailing: const Icon(Icons.chevron_right),
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManageSignsScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.bolt_rounded),
+          title: const Text('Speed Run words'),
+          subtitle: const Text('Choose the words players read in the fingerspelling Speed Run'),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ManageSpeedRunWordsScreen())),
         ),
         ListTile(
           leading: const Icon(Icons.fiber_manual_record_outlined),

@@ -126,6 +126,30 @@ class UserData extends ChangeNotifier {
     return true;
   }
 
+  // ---- Fingerspelling speed run --------------------------------------------
+  /// Most words read in one run.
+  int get speedRunBestWords => _bestScores['speedrun:words'] ?? 0;
+
+  /// Fastest word read correctly, in tenths of a letter per second (35 = 3.5).
+  int get speedRunTopSpeed => _bestScores['speedrun:speed'] ?? 0;
+
+  /// Saves a finished run and returns true if it beat either record.
+  bool recordSpeedRun({required int words, required int topSpeedTenths}) {
+    recordActivity();
+    var best = false;
+    if (words > speedRunBestWords) {
+      _bestScores['speedrun:words'] = words;
+      best = true;
+    }
+    if (topSpeedTenths > speedRunTopSpeed) {
+      _bestScores['speedrun:speed'] = topSpeedTenths;
+      best = true;
+    }
+    if (best) _prefs.setString('bestScores', jsonEncode(_bestScores));
+    _bumpStat('speedRuns');
+    return best;
+  }
+
   // ---- Lifetime stats (for badges) ----------------------------------------
   // Kept apart from [history], which is capped and can be cleared.
 

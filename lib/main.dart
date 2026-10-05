@@ -10,8 +10,10 @@ import 'screens/learn_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recognize_screen.dart';
 import 'screens/achievements_screen.dart';
+import 'screens/splash_screen.dart';
 import 'services/achievements.dart';
 import 'services/crash_report.dart';
+import 'services/sfx.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
 import 'theme/app_theme.dart';
@@ -55,7 +57,7 @@ class BimApp extends StatelessWidget {
           theme: AppTheme.light(),
           darkTheme: AppTheme.dark(),
           builder: (context, child) => ShadAppBuilder(child: child!),
-          home: const HomeShell(),
+          home: const SplashScreen(next: HomeShell()),
         ),
       ),
     );
@@ -99,6 +101,7 @@ class _HomeShellState extends State<HomeShell> {
       final unlock = Achievements.instance.pending;
       if (unlock == null || !mounted) break;
       Achievements.instance.takePending();
+      Sfx.play(Sound.badge);
       await showAchievementUnlocked(context, unlock.achievement, unlock.level);
     }
     _showingBadge = false;

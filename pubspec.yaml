@@ -42,6 +42,7 @@ dependencies:
   supabase_flutter: ^2.17.2
   image_picker: ^1.2.3
   shadcn_ui: ^0.57.1
+  audioplayers: ^6.8.1
 
 dev_dependencies:
   flutter_test:
@@ -67,14 +68,16 @@ flutter:
 
   assets:
     - assets/signs/
+    - assets/sounds/
+    - assets/signs/motion/
     # Models live in ml/ (single copy, produced by ml/scripts/train.py)
     - ml/models/hand_landmarker.task
     - ml/models/alphabet/model.tflite
     - ml/models/alphabet/labels.txt
     - ml/models/number/model.tflite
     - ml/models/number/labels.txt
-    - ml/models/word/model.tflite
-    - ml/models/word/labels.txt
+    - ml/models/word_motion/model.tflite
+    - ml/models/word_motion/labels.txt
 
   # An image asset can refer to one or more resolution-specific "variants", see
   # https://flutter.dev/to/resolution-aware-images

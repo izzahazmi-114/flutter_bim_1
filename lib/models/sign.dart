@@ -77,6 +77,9 @@ class Sign {
     return t.isEmpty ? 'Other' : t[0].toUpperCase() + t.substring(1);
   }
 
+  /// False for words added without a picture yet (shown as a text card).
+  bool get hasImage => image.trim().isNotEmpty;
+
   ImageProvider get imageProvider =>
       image.startsWith('assets/') ? AssetImage(image) : NetworkImage(SupabaseConfig.signImageUrl(image));
 

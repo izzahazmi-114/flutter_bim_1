@@ -263,48 +263,980 @@
     "category": "word",
     "malay": "awak",
     "english": "you",
-    "image": "assets/signs/word_awak.jpg"
+    "image": "assets/signs/word_awak.jpg",
+    "topic": "People",
+    "recognizable": true
   },
   {
     "label": "MAAF",
     "category": "word",
     "malay": "maaf",
     "english": "sorry",
-    "image": "assets/signs/word_maaf.jpg"
+    "image": "assets/signs/word_maaf.jpg",
+    "recognizable": false,
+    "topic": "Greetings"
   },
   {
     "label": "MAKAN",
     "category": "word",
     "malay": "makan",
     "english": "eat",
-    "image": "assets/signs/word_makan.jpg"
+    "image": "assets/signs/word_makan.jpg",
+    "topic": "Actions",
+    "recognizable": true
   },
   {
     "label": "MINUM",
     "category": "word",
     "malay": "minum",
     "english": "drink",
-    "image": "assets/signs/word_minum.jpg"
+    "image": "assets/signs/word_minum.jpg",
+    "topic": "Actions",
+    "recognizable": true
   },
   {
     "label": "SALAH",
     "category": "word",
     "malay": "salah",
     "english": "wrong",
-    "image": "assets/signs/word_salah.jpg"
+    "image": "assets/signs/word_salah.jpg",
+    "recognizable": false,
+    "topic": "Describing"
   },
   {
     "label": "SAYA",
     "category": "word",
     "malay": "saya",
     "english": "I / me",
-    "image": "assets/signs/word_saya.jpg"
+    "image": "assets/signs/word_saya.jpg",
+    "topic": "People",
+    "recognizable": true
   },
   {
     "label": "TOLONG",
     "category": "word",
     "malay": "tolong",
     "english": "help / please",
-    "image": "assets/signs/word_tolong.jpg"
+    "image": "assets/signs/word_tolong.jpg",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "ABANG",
+    "category": "word",
+    "malay": "abang",
+    "english": "older brother",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "ADA",
+    "category": "word",
+    "malay": "ada",
+    "english": "have / there is",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "ADIK LELAKI",
+    "category": "word",
+    "malay": "adik lelaki",
+    "english": "younger brother",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "ADIK PEREMPUAN",
+    "category": "word",
+    "malay": "adik perempuan",
+    "english": "younger sister",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "AIR",
+    "category": "word",
+    "malay": "air",
+    "english": "water",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "AMBIL",
+    "category": "word",
+    "malay": "ambil",
+    "english": "take",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "ANAK",
+    "category": "word",
+    "malay": "anak",
+    "english": "child",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "ANAK LELAKI",
+    "category": "word",
+    "malay": "anak lelaki",
+    "english": "son",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "ANAK PEREMPUAN",
+    "category": "word",
+    "malay": "anak perempuan",
+    "english": "daughter",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "APA",
+    "category": "word",
+    "malay": "apa",
+    "english": "what",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "APA KHABAR",
+    "category": "word",
+    "malay": "apa khabar",
+    "english": "how are you",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "ARAH",
+    "category": "word",
+    "malay": "arah",
+    "english": "direction",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "ASSALAMUALAIKUM",
+    "category": "word",
+    "malay": "assalamualaikum",
+    "english": "peace be upon you (greeting)",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "AYAH",
+    "category": "word",
+    "malay": "ayah",
+    "english": "father",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "BACA",
+    "category": "word",
+    "malay": "baca",
+    "english": "read",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BAGAIMANA",
+    "category": "word",
+    "malay": "bagaimana",
+    "english": "how",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "BAHASA ISYARAT",
+    "category": "word",
+    "malay": "bahasa isyarat",
+    "english": "sign language",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "BAIK",
+    "category": "word",
+    "malay": "baik",
+    "english": "good / fine",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "BAPA SAUDARA",
+    "category": "word",
+    "malay": "bapa saudara",
+    "english": "uncle",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "BAS",
+    "category": "word",
+    "malay": "bas",
+    "english": "bus",
+    "image": "",
+    "topic": "Transport",
+    "recognizable": true
+  },
+  {
+    "label": "BAWA",
+    "category": "word",
+    "malay": "bawa",
+    "english": "bring / carry",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BELAJAR",
+    "category": "word",
+    "malay": "belajar",
+    "english": "study / learn",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BELI",
+    "category": "word",
+    "malay": "beli",
+    "english": "buy",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BERAPA",
+    "category": "word",
+    "malay": "berapa",
+    "english": "how much / how many",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "BERJALAN",
+    "category": "word",
+    "malay": "berjalan",
+    "english": "walk",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BERLARI",
+    "category": "word",
+    "malay": "berlari",
+    "english": "run",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BILA",
+    "category": "word",
+    "malay": "bila",
+    "english": "when",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "BOLA",
+    "category": "word",
+    "malay": "bola",
+    "english": "ball",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "BOLEH",
+    "category": "word",
+    "malay": "boleh",
+    "english": "can / may",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BOMBA",
+    "category": "word",
+    "malay": "bomba",
+    "english": "firefighter / fire brigade",
+    "image": "",
+    "topic": "People",
+    "recognizable": true
+  },
+  {
+    "label": "BUANG",
+    "category": "word",
+    "malay": "buang",
+    "english": "throw away / dispose",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "BUAT",
+    "category": "word",
+    "malay": "buat",
+    "english": "do / make",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "CUACA",
+    "category": "word",
+    "malay": "cuaca",
+    "english": "weather",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "CURI",
+    "category": "word",
+    "malay": "curi",
+    "english": "steal",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "DAPAT",
+    "category": "word",
+    "malay": "dapat",
+    "english": "get / obtain",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "DARI",
+    "category": "word",
+    "malay": "dari",
+    "english": "from",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "DATUK",
+    "category": "word",
+    "malay": "datuk",
+    "english": "grandfather",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "DUIT",
+    "category": "word",
+    "malay": "duit",
+    "english": "money",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "EMAK",
+    "category": "word",
+    "malay": "emak",
+    "english": "mother",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "EMAK SAUDARA",
+    "category": "word",
+    "malay": "emak saudara",
+    "english": "aunt",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "ESOK",
+    "category": "word",
+    "malay": "esok",
+    "english": "tomorrow",
+    "image": "",
+    "topic": "Time",
+    "recognizable": true
+  },
+  {
+    "label": "GAMBAR",
+    "category": "word",
+    "malay": "gambar",
+    "english": "picture / photo",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "HARI",
+    "category": "word",
+    "malay": "hari",
+    "english": "day",
+    "image": "",
+    "topic": "Time",
+    "recognizable": true
+  },
+  {
+    "label": "HI",
+    "category": "word",
+    "malay": "hi",
+    "english": "hi",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "HILANG HABIS",
+    "category": "word",
+    "malay": "hilang habis",
+    "english": "lost / finished",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "HOSPITAL",
+    "category": "word",
+    "malay": "hospital",
+    "english": "hospital",
+    "image": "",
+    "topic": "Place",
+    "recognizable": true
+  },
+  {
+    "label": "HUJAN",
+    "category": "word",
+    "malay": "hujan",
+    "english": "rain",
+    "image": "",
+    "topic": "Weather",
+    "recognizable": true
+  },
+  {
+    "label": "JAHAT",
+    "category": "word",
+    "malay": "jahat",
+    "english": "evil / bad (person)",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "JALAN",
+    "category": "word",
+    "malay": "jalan",
+    "english": "road / walk",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "JAM",
+    "category": "word",
+    "malay": "jam",
+    "english": "clock / hour",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "JANGAN",
+    "category": "word",
+    "malay": "jangan",
+    "english": "do not",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "JUMPA",
+    "category": "word",
+    "malay": "jumpa",
+    "english": "meet",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "KACAU",
+    "category": "word",
+    "malay": "kacau",
+    "english": "disturb / bother",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "KAFETARIA",
+    "category": "word",
+    "malay": "kafetaria",
+    "english": "cafeteria",
+    "image": "",
+    "topic": "Place",
+    "recognizable": true
+  },
+  {
+    "label": "KAKAK",
+    "category": "word",
+    "malay": "kakak",
+    "english": "older sister",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "KEDAI",
+    "category": "word",
+    "malay": "kedai",
+    "english": "shop / store",
+    "image": "",
+    "topic": "Place",
+    "recognizable": true
+  },
+  {
+    "label": "KELUARGA",
+    "category": "word",
+    "malay": "keluarga",
+    "english": "family",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "KERETA",
+    "category": "word",
+    "malay": "kereta",
+    "english": "car",
+    "image": "",
+    "topic": "Transport",
+    "recognizable": true
+  },
+  {
+    "label": "KERETAPI",
+    "category": "word",
+    "malay": "keretapi",
+    "english": "train",
+    "image": "",
+    "topic": "Transport",
+    "recognizable": true
+  },
+  {
+    "label": "KESAKITAN",
+    "category": "word",
+    "malay": "kesakitan",
+    "english": "pain / suffering",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "KHABAR BAIK",
+    "category": "word",
+    "malay": "khabar baik",
+    "english": "good news / I am fine",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "LELAKI",
+    "category": "word",
+    "malay": "lelaki",
+    "english": "man / male",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "LEMAK",
+    "category": "word",
+    "malay": "lemak",
+    "english": "fat / grease",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "LUPA",
+    "category": "word",
+    "malay": "lupa",
+    "english": "forget",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "MAIN",
+    "category": "word",
+    "malay": "main",
+    "english": "play",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "MANA",
+    "category": "word",
+    "malay": "mana",
+    "english": "where / which",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "MARAH",
+    "category": "word",
+    "malay": "marah",
+    "english": "angry",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "MARI",
+    "category": "word",
+    "malay": "mari",
+    "english": "come",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "MASA",
+    "category": "word",
+    "malay": "masa",
+    "english": "time",
+    "image": "",
+    "topic": "Time",
+    "recognizable": true
+  },
+  {
+    "label": "MASALAH",
+    "category": "word",
+    "malay": "masalah",
+    "english": "problem",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "MOHON",
+    "category": "word",
+    "malay": "mohon",
+    "english": "request / plead / apply",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "NAMA",
+    "category": "word",
+    "malay": "nama",
+    "english": "name",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "NASI",
+    "category": "word",
+    "malay": "nasi",
+    "english": "rice (cooked)",
+    "image": "",
+    "topic": "Food",
+    "recognizable": true
+  },
+  {
+    "label": "NASI LEMAK",
+    "category": "word",
+    "malay": "nasi lemak",
+    "english": "nasi lemak (coconut rice dish)",
+    "image": "",
+    "topic": "Food",
+    "recognizable": true
+  },
+  {
+    "label": "NENEK",
+    "category": "word",
+    "malay": "nenek",
+    "english": "grandmother",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "PANAS",
+    "category": "word",
+    "malay": "panas",
+    "english": "hot",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "PANDAI",
+    "category": "word",
+    "malay": "pandai",
+    "english": "clever / smart",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "PAYUNG",
+    "category": "word",
+    "malay": "payung",
+    "english": "umbrella",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "PEN",
+    "category": "word",
+    "malay": "pen",
+    "english": "pen",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "PENSIL",
+    "category": "word",
+    "malay": "pensil",
+    "english": "pencil",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "PEREMPUAN",
+    "category": "word",
+    "malay": "perempuan",
+    "english": "woman / female",
+    "image": "",
+    "topic": "Things",
+    "recognizable": true
+  },
+  {
+    "label": "PERGI",
+    "category": "word",
+    "malay": "pergi",
+    "english": "go",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "PERLAHAN",
+    "category": "word",
+    "malay": "perlahan",
+    "english": "slow",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "PINJAM",
+    "category": "word",
+    "malay": "pinjam",
+    "english": "borrow / lend",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "POLIS",
+    "category": "word",
+    "malay": "polis",
+    "english": "police",
+    "image": "",
+    "topic": "People",
+    "recognizable": true
+  },
+  {
+    "label": "PUKUL",
+    "category": "word",
+    "malay": "pukul",
+    "english": "hit / strike (also: o'clock)",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "RIBUT",
+    "category": "word",
+    "malay": "ribut",
+    "english": "storm",
+    "image": "",
+    "topic": "Weather",
+    "recognizable": true
+  },
+  {
+    "label": "SAMPAI",
+    "category": "word",
+    "malay": "sampai",
+    "english": "arrive / reach",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "SAUDARA",
+    "category": "word",
+    "malay": "saudara",
+    "english": "relative / sibling",
+    "image": "",
+    "topic": "Family",
+    "recognizable": true
+  },
+  {
+    "label": "SEJUK",
+    "category": "word",
+    "malay": "sejuk",
+    "english": "cold",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "SEKOLAH",
+    "category": "word",
+    "malay": "sekolah",
+    "english": "school",
+    "image": "",
+    "topic": "Place",
+    "recognizable": true
+  },
+  {
+    "label": "SELAMAT PAGI",
+    "category": "word",
+    "malay": "selamat pagi",
+    "english": "good morning",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "SIAPA",
+    "category": "word",
+    "malay": "siapa",
+    "english": "who",
+    "image": "",
+    "topic": "Questions",
+    "recognizable": true
+  },
+  {
+    "label": "SUDAH",
+    "category": "word",
+    "malay": "sudah",
+    "english": "already / done",
+    "image": "",
+    "topic": "Describing",
+    "recognizable": true
+  },
+  {
+    "label": "SUKA",
+    "category": "word",
+    "malay": "suka",
+    "english": "like",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "TANDAS",
+    "category": "word",
+    "malay": "tandas",
+    "english": "toilet",
+    "image": "",
+    "topic": "Place",
+    "recognizable": true
+  },
+  {
+    "label": "TANYA",
+    "category": "word",
+    "malay": "tanya",
+    "english": "ask",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "TEH TARIK",
+    "category": "word",
+    "malay": "teh tarik",
+    "english": "teh tarik (pulled milk tea)",
+    "image": "",
+    "topic": "Food",
+    "recognizable": true
+  },
+  {
+    "label": "TEKSI",
+    "category": "word",
+    "malay": "teksi",
+    "english": "taxi",
+    "image": "",
+    "topic": "Transport",
+    "recognizable": true
+  },
+  {
+    "label": "TERIMA KASIH",
+    "category": "word",
+    "malay": "terima kasih",
+    "english": "thank you",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
+  },
+  {
+    "label": "TIDUR",
+    "category": "word",
+    "malay": "tidur",
+    "english": "sleep",
+    "image": "",
+    "topic": "Actions",
+    "recognizable": true
+  },
+  {
+    "label": "WAALAIKUMUSSALAM",
+    "category": "word",
+    "malay": "waalaikumussalam",
+    "english": "and peace be upon you too (greeting reply)",
+    "image": "",
+    "topic": "Greetings",
+    "recognizable": true
   }
 ]

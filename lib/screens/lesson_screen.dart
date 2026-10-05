@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
+import '../services/sfx.dart';
 import '../services/sign_repository.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
@@ -82,6 +83,7 @@ class _LessonScreenState extends State<LessonScreen> {
   void _finish(List<Sign> signs) {
     final learned = UserData.instance.learnedCount(signs);
     final messenger = ScaffoldMessenger.of(context);
+    Sfx.play(Sound.complete);
     Navigator.of(context).pop();
     messenger.showSnackBar(SnackBar(content: Text('🎉 Lesson done! $learned of ${signs.length} signs learned')));
   }

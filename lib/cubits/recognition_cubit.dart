@@ -9,6 +9,7 @@ import '../models/sign_mode.dart';
 import '../services/app_settings.dart';
 import '../services/hand_tracker.dart';
 import '../services/landmark_normalizer.dart';
+import '../services/motion_buffer.dart';
 import '../services/prediction_smoother.dart';
 import '../services/sign_classifier.dart';
 import '../services/sign_repository.dart';
@@ -73,6 +74,10 @@ class RecognitionCubit extends Cubit<RecognitionState> {
   StreamSubscription<HandFrame>? _sub;
   DateTime? _lastFrameAt;
 
+  /// Recent frames for the moving-word model.
+  final _motion = MotionBuffer();
+  static const _minMotion = Duration(milliseconds: 1000);
+
   Future<void> start() async {
     final status = await Permission.camera.request();
     if (isClosed) return;
@@ -112,6 +117,7 @@ class RecognitionCubit extends Cubit<RecognitionState> {
   void reset() {
     if (isClosed) return;
     _smoother.reset();
+    _motion.clear();
     final f = frames.state;
     frames.update(FrameState(fps: f.fps, framesReceived: f.framesReceived));
     _setStable(null);
@@ -122,7 +128,14 @@ class RecognitionCubit extends Cubit<RecognitionState> {
     final classifier = _classifiers[state.mode];
     final hand = f.primaryHand;
     Prediction? raw;
-    if (classifier != null && hand != null) {
+    if (classifier != null && classifier.isMotion) {
+      _motion.add(f);
+      // A word takes about 2 s: wait for 1 s of history with hands in most of it.
+      if (hand != null && _motion.span >= _minMotion && _motion.handCoverage >= 0.5) {
+        final features = _motion.features();
+        if (features != null) raw = classifier.predict(features);
+      }
+    } else if (classifier != null && hand != null) {
       raw = classifier.predict(normalizeLandmarks(hand.landmarks, f.width, f.height));
     }
     final s = _smoother.add(raw);

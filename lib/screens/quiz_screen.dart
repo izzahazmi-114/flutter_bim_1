@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../cubits/recognition_cubit.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
+import '../services/sfx.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import '../widgets/mascot.dart';
@@ -59,7 +60,11 @@ class _QuizScreenState extends State<QuizScreen> {
           s,
     ];
     final n = widget.type == QuizType.picture ? QuizScreen.pictureQuestions : QuizScreen.cameraQuestions;
-    final questions = [...pool]..shuffle(_random);
+    // The picture quiz shows the sign's picture, so skip words without one.
+    final questions = [
+      for (final s in pool)
+        if (widget.type == QuizType.camera || s.hasImage) s,
+    ]..shuffle(_random);
     if (widget.type == QuizType.camera) {
       _camera = RecognitionCubit(mode: widget.mode!)..start();
     }
@@ -89,6 +94,7 @@ class _QuizScreenState extends State<QuizScreen> {
     if (_cameraSolved || _questions.isEmpty) return;
     if (sign.key == _current.key) {
       setState(() => _cameraSolved = true);
+      Sfx.play(Sound.correct);
       UserData.instance.markLearned(sign);
       Timer(const Duration(milliseconds: 1200), () {
         if (mounted) _answer(true);
@@ -99,6 +105,7 @@ class _QuizScreenState extends State<QuizScreen> {
   void _finish() {
     final percent = (_results.where((r) => r).length * 100 / _results.length).round();
     final newBest = UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
+    Sfx.play(percent >= 50 ? Sound.complete : Sound.wrong);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
         builder: (_) => QuizResultScreen(
@@ -231,7 +238,15 @@ class _QuizScreenState extends State<QuizScreen> {
                             ),
                           ),
                         ),
-                        TextButton(onPressed: _cameraSolved ? null : () => _answer(false), child: const Text('Skip')),
+                        TextButton(
+                          onPressed: _cameraSolved
+                              ? null
+                              : () {
+                                  Sfx.play(Sound.wrong);
+                                  _answer(false);
+                                },
+                          child: const Text('Skip'),
+                        ),
                       ],
                     ),
                   ),
@@ -288,7 +303,12 @@ class _PictureQuestionState extends State<_PictureQuestion> {
                   : o == _picked
                   ? _OptionState.wrong
                   : _OptionState.idle,
-              onTap: _picked != null ? null : () => setState(() => _picked = o),
+              onTap: _picked != null
+                  ? null
+                  : () {
+                      Sfx.play(o == widget.sign ? Sound.correct : Sound.wrong);
+                      setState(() => _picked = o);
+                    },
             ),
           ),
         if (_picked != null) ...[

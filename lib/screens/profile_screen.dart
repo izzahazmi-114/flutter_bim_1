@@ -89,6 +89,12 @@ class ProfileScreen extends StatelessWidget {
               onChanged: (v) => settings.frontCamera = v,
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.volume_up_outlined),
+              title: const Text('Sound effects'),
+              value: settings.soundEffects,
+              onChanged: (v) => settings.soundEffects = v,
+            ),
+            SwitchListTile(
               secondary: const Icon(Icons.history_toggle_off),
               title: const Text('Save recognition history'),
               value: settings.saveHistory,
@@ -136,6 +142,10 @@ class ProfileScreen extends StatelessWidget {
                 Text('Malaysian Sign Language (BIM/MSL) recognition and learning app.\n\n'
                     'Sign images and training data: "Malaysian Sign Language (MSL) Image Dataset" '
                     'by Pradeep Isawasan / Atikah Zolkefly, Kaggle, licensed CC BY-SA 4.0.\n\n'
+                    'Moving word signs: model trained on "BIM-SIGN Pose: Malaysian Sign Language '
+                    'Skeletal Pose Dataset" by Nurul Japar and Muhammad Tasnimsyamim Abdul Raki, '
+                    'Zenodo (2026), doi.org/10.5281/zenodo.21631884, licensed CC BY-NC 4.0 '
+                    '(non-commercial use).\n\n'
                     'Hand tracking: Google MediaPipe.\n\n'
                     '$bimTagline'),
               ],

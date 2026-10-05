@@ -220,6 +220,17 @@ class Achievement {
         value: data.stat('perfectQuizzes'),
       ),
 
+      // ---- Speed run
+      Achievement(
+        id: 'quick_eyes',
+        title: 'Quick Eyes',
+        emoji: '⚡',
+        color: const Color(0xFFF59E0B),
+        describe: (n) => 'Read a fingerspelled word at $n letters/sec',
+        targets: const [2, 3, 4, 5],
+        value: data.speedRunTopSpeed ~/ 10,
+      ),
+
       // ---- Hidden
       Achievement(
         id: 'night_owl',
