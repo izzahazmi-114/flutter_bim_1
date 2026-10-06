@@ -14,6 +14,7 @@ import '../services/user_data.dart';
 import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_image.dart';
+import '../widgets/xp_chip.dart';
 
 enum QuizType { picture, camera }
 
@@ -404,6 +405,7 @@ class QuizResultScreen extends StatelessWidget {
             child: Text('$percent%', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold)),
           ),
           Center(child: Text('$correct of ${results.length} correct', style: theme.textTheme.titleMedium)),
+          XpChip(UserData.quizXp(percent)),
           if (newBest)
             const Padding(
               padding: EdgeInsets.only(top: 8),

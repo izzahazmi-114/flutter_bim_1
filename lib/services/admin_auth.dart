@@ -1,6 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'account.dart';
+
 /// Admin login (Supabase Auth). Usernames are emails without "@bim.app",
 /// e.g. "adminbim" → adminbim@bim.app.
 class AdminAuth extends ChangeNotifier {
@@ -31,7 +33,8 @@ class AdminAuth extends ChangeNotifier {
     }
   }
 
-  Future<void> signOut() => _client.auth.signOut();
+  /// Admins are learners too, so this also saves their progress first.
+  Future<void> signOut() => Account.instance.signOut();
 
   Future<void> _checkAdmin() async {
     final user = _client.auth.currentUser;

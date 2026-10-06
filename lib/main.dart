@@ -13,6 +13,7 @@ import 'screens/achievements_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/achievements.dart';
 import 'services/crash_report.dart';
+import 'services/progress_sync.dart';
 import 'services/sfx.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
@@ -29,6 +30,7 @@ Future<void> main() async {
   await AppSettings.instance.init(prefs);
   await UserData.instance.init(prefs);
   await Achievements.instance.init(prefs);
+  ProgressSync.instance.init(prefs);
   runApp(const BimApp());
 }
 

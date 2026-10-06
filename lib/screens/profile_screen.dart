@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/sign.dart';
+import '../services/account.dart';
 import '../services/achievements.dart';
 import '../services/app_settings.dart';
 import '../services/sign_repository.dart';
@@ -8,12 +11,14 @@ import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import '../widgets/user_avatar.dart';
 import 'achievements_screen.dart';
 import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
 import 'history_screen.dart';
+import 'login_screen.dart';
 
-/// Profile (guest for now — login comes with Supabase in Phase C) and settings.
+/// Profile (guest or logged-in learner) and settings.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({super.key});
 
@@ -25,10 +30,11 @@ class ProfileScreen extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Profile')),
       body: ListenableBuilder(
-        listenable: Listenable.merge([settings, data]),
+        listenable: Listenable.merge([settings, data, Account.instance]),
         builder: (context, _) => ListView(
           children: [
-            const Padding(padding: EdgeInsets.fromLTRB(16, 4, 16, 8), child: _ProfileHeader()),
+            // Not const: it shows the account name, so it must rebuild on login.
+            Padding(padding: const EdgeInsets.fromLTRB(16, 4, 16, 8), child: _ProfileHeader()),
             FutureBuilder<List<Sign>>(
               future: SignRepository.instance.all(),
               builder: (context, snap) {
@@ -41,6 +47,7 @@ class ProfileScreen extends StatelessWidget {
                       _Stat(value: '${data.learnedCount(all)}/${all.length}', label: 'Learned', color: BimColors.teal),
                       _Stat(value: '${data.favorites.length}', label: 'Favorites', color: const Color(0xFFCA8A04)),
                       _Stat(value: '${data.history.length}', label: 'Recognised', color: theme.colorScheme.primary),
+                      _Stat(value: '${data.totalXp}', label: 'XP', color: const Color(0xFF8B5CF6)),
                     ],
                   ),
                 );
@@ -48,6 +55,21 @@ class ProfileScreen extends StatelessWidget {
             ),
             const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _BadgesCard()),
             const SizedBox(height: 8),
+            if (Account.instance.signedIn)
+              ListTile(
+                leading: const Icon(Icons.logout),
+                title: const Text('Log out'),
+                subtitle: Text(Account.instance.email ?? ''),
+                onTap: () => _confirmLogout(context),
+              )
+            else
+              ListTile(
+                leading: const Icon(Icons.login),
+                title: const Text('Log in or create account'),
+                subtitle: const Text('Keep your progress if you change phones'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
+              ),
             ListTile(
               leading: const Icon(Icons.star_outline),
               title: const Text('Favorites'),
@@ -158,6 +180,21 @@ class ProfileScreen extends StatelessWidget {
   }
 }
 
+Future<void> _confirmLogout(BuildContext context) async {
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Log out?'),
+      content: const Text('Your progress stays saved in your account. This phone will start fresh as a guest.'),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Log out')),
+      ],
+    ),
+  );
+  if (ok == true) await Account.instance.signOut();
+}
+
 class _Header extends StatelessWidget {
   const _Header(this.text, this.theme);
 
@@ -214,13 +251,13 @@ class _ProfileHeader extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const BrandMark(size: 48),
+            if (Account.instance.signedIn) const _ProfilePhoto() else const BrandMark(size: 48),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Hi, Guest', style: theme.textTheme.headlineSmall),
+                  Text('Hi, ${Account.instance.name}', style: theme.textTheme.headlineSmall),
                   const SizedBox(height: 2),
                   Text(
                     bimTagline,
@@ -246,10 +283,137 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Your progress is saved on this phone',
+                    Account.instance.signedIn
+                        ? 'Your progress is saved to your account'
+                        : 'Your progress is saved on this phone only',
                     style: theme.textTheme.bodySmall?.copyWith(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The user's profile picture with a camera badge; tap to change it.
+class _ProfilePhoto extends StatefulWidget {
+  const _ProfilePhoto();
+
+  @override
+  State<_ProfilePhoto> createState() => _ProfilePhotoState();
+}
+
+class _ProfilePhotoState extends State<_ProfilePhoto> {
+  bool _busy = false;
+
+  Future<void> _change() async {
+    final account = Account.instance;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from gallery'),
+              onTap: () => Navigator.of(context).pop('gallery'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => Navigator.of(context).pop('camera'),
+            ),
+            if (account.avatarUrl != null)
+              ListTile(
+                leading: Icon(Icons.delete_outline, color: Theme.of(context).colorScheme.error),
+                title: Text('Remove photo', style: TextStyle(color: Theme.of(context).colorScheme.error)),
+                onTap: () => Navigator.of(context).pop('remove'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      if (choice == 'remove') {
+        setState(() => _busy = true);
+        await account.removeAvatar();
+      } else {
+        final photo = await ImagePicker().pickImage(
+          source: choice == 'camera' ? ImageSource.camera : ImageSource.gallery,
+          preferredCameraDevice: CameraDevice.front,
+          // Small and square-ish: plenty for a profile picture, quick to upload.
+          maxWidth: 512,
+          maxHeight: 512,
+          imageQuality: 80,
+        );
+        if (photo == null) return;
+        setState(() => _busy = true);
+        await account.setAvatar(photo);
+        messenger.showSnackBar(const SnackBar(content: Text('Profile picture updated')));
+      }
+    } on StorageException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not upload the picture: ${e.message}')));
+    } on AuthException catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text('Could not save the picture: ${e.message}')));
+    } catch (e) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text(
+            choice == 'camera'
+                ? 'Could not open the camera. Allow camera access for BIM Sign in the phone settings.'
+                : 'Could not change the picture. Check your internet connection.',
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final account = Account.instance;
+    final theme = Theme.of(context);
+    return Semantics(
+      button: true,
+      label: 'Change profile picture',
+      child: GestureDetector(
+        onTap: _busy ? null : _change,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            ListenableBuilder(
+              listenable: account,
+              builder: (context, _) => UserAvatar(name: account.name, url: account.avatarUrl, size: 64),
+            ),
+            if (_busy)
+              const Positioned.fill(
+                child: DecoratedBox(
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.black38),
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                  ),
+                ),
+              ),
+            Positioned(
+              right: -2,
+              bottom: -2,
+              child: Container(
+                padding: const EdgeInsets.all(5),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.primary,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: theme.colorScheme.surface, width: 2),
+                ),
+                child: Icon(Icons.photo_camera, size: 13, color: theme.colorScheme.onPrimary),
               ),
             ),
           ],

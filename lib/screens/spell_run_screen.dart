@@ -15,6 +15,7 @@ import '../theme/app_theme.dart';
 import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_image.dart';
+import '../widgets/xp_chip.dart';
 
 /// Speed Run, the other way round: a word is shown and the user fingerspells
 /// it to the camera, letter by letter, as many words as possible in
@@ -334,6 +335,7 @@ class _SpellRunScreenState extends State<SpellRunScreen> {
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
+        if (_wordsSpelled > 0) XpChip(UserData.spellRunXp(_wordsSpelled)),
         if (_newBest)
           const Padding(
             padding: EdgeInsets.only(top: 8),

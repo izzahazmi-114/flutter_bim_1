@@ -13,6 +13,7 @@ import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
+import '../widgets/xp_chip.dart';
 import 'spell_run_screen.dart';
 
 /// Fingerspelling reception practice: a word is flashed letter by letter and
@@ -566,6 +567,7 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
           textAlign: TextAlign.center,
           style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
         ),
+        if (_wordsRead > 0) XpChip(UserData.speedRunXp(_wordsRead)),
         if (_newBest)
           const Padding(
             padding: EdgeInsets.only(top: 8),

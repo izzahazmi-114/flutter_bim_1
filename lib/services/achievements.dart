@@ -68,6 +68,24 @@ class Achievements extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Saved tier per badge id, for syncing to the user's account.
+  Map<String, int> get levels => Map.unmodifiable(_levels);
+
+  /// Takes the higher tier of each badge from [levels], without celebrating.
+  /// Call before [UserData.merge], so badges already earned on the account
+  /// don't pop up again.
+  void mergeLevels(Map<String, int> levels) {
+    levels.forEach((k, v) => _levels[k] = max(v, _levels[k] ?? v));
+    _prefs.setString('achievements', jsonEncode(_levels));
+  }
+
+  /// Forgets every saved tier (after logging out).
+  void clear() {
+    _levels.clear();
+    _pending.clear();
+    _prefs.setString('achievements', jsonEncode(_levels));
+  }
+
   /// Highest tier ever reached, which can be above the current progress.
   int levelOf(Achievement a) => max(a.level, min(_levels[a.id] ?? 0, a.targets.length));
 }
