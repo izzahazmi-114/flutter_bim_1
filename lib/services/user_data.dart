@@ -214,6 +214,7 @@ class UserData extends ChangeNotifier {
     recordActivity();
     _addXp(defenderXp(letters), save: false);
     _bumpStat('defenderGames', save: false);
+    _stats['defenderLetters'] = stat('defenderLetters') + letters;
     final best = score > defenderBestScore;
     if (best) {
       _bestScores['defender:score'] = score;
@@ -230,6 +231,9 @@ class UserData extends ChangeNotifier {
   /// Longest sequence ever signed back, per sign type ("alphabet", "number").
   int bimoSaysBest(String mode) => _bestScores['bimosays:$mode'] ?? 0;
 
+  /// Longest sequence in either sign type.
+  int get bimoSaysBestAny => max(bimoSaysBest('alphabet'), bimoSaysBest('number'));
+
   /// Saves a finished game and returns true if it is a new longest sequence.
   bool recordBimoSays(String mode, {required int longest, required int rounds}) {
     recordActivity();
@@ -240,6 +244,52 @@ class UserData extends ChangeNotifier {
       _bestScores['bimosays:$mode'] = longest;
       _prefs.setString('bestScores', jsonEncode(_bestScores));
     }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Friend Duel -----------------------------------------------------------
+  /// 5 for finishing, plus 1 per right answer.
+  static int duelXp(int correct) => 5 + correct;
+
+  void recordDuel({required int correct}) {
+    _addXp(duelXp(correct), save: false);
+    countDuelPlayed();
+  }
+
+  /// Any duel game finished and saved.
+  void countDuelPlayed() {
+    recordActivity();
+    _bumpStat('duels');
+  }
+
+  /// Counts a duel's final result once (for the "Champion" badge). Duels
+  /// already counted on this phone are remembered, so it's counted once.
+  void recordDuelResult(String duelId, {required bool won}) {
+    final counted = (_prefs.getStringList('countedDuels') ?? []).toSet();
+    if (!counted.add(duelId)) return;
+    _prefs.setStringList('countedDuels', counted.toList());
+    if (won) _bumpStat('duelsWon');
+  }
+
+  // ---- True or False ---------------------------------------------------------
+  /// 1 XP per right answer.
+  static int trueFalseXp(int correct) => correct;
+
+  int get trueFalseBest => _bestScores['truefalse:score'] ?? 0;
+
+  /// Most right answers in one round.
+  int get trueFalseBestCorrect => _bestScores['truefalse:correct'] ?? 0;
+
+  /// Saves a finished round and returns true if it is a new best score.
+  bool recordTrueFalse({required int score, required int correct}) {
+    recordActivity();
+    _addXp(trueFalseXp(correct), save: false);
+    _bumpStat('trueFalseGames', save: false);
+    if (correct > trueFalseBestCorrect) _bestScores['truefalse:correct'] = correct;
+    final best = score > trueFalseBest;
+    if (best) _bestScores['truefalse:score'] = score;
+    _prefs.setString('bestScores', jsonEncode(_bestScores));
     _saveStats();
     return best;
   }
@@ -453,6 +503,7 @@ class UserData extends ChangeNotifier {
     _stats.clear();
     _recognized.clear();
     _xpDays.clear();
+    _prefs.remove('countedDuels');
     _saveAll();
   }
 

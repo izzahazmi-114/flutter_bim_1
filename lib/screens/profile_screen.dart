@@ -55,14 +55,21 @@ class ProfileScreen extends StatelessWidget {
             ),
             const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _BadgesCard()),
             const SizedBox(height: 8),
-            if (Account.instance.signedIn)
+            if (Account.instance.signedIn) ...[
+              ListTile(
+                leading: const Icon(Icons.badge_outlined),
+                title: const Text('Name'),
+                subtitle: Text(Account.instance.name),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editName(context),
+              ),
               ListTile(
                 leading: const Icon(Icons.logout),
                 title: const Text('Log out'),
                 subtitle: Text(Account.instance.email ?? ''),
                 onTap: () => _confirmLogout(context),
-              )
-            else
+              ),
+            ] else
               ListTile(
                 leading: const Icon(Icons.login),
                 title: const Text('Log in or create account'),
@@ -154,6 +161,13 @@ class ProfileScreen extends StatelessWidget {
               ),
             ),
             const Divider(),
+            if (Account.instance.signedIn)
+              ListTile(
+                leading: Icon(Icons.delete_forever_outlined, color: theme.colorScheme.error),
+                title: Text('Delete account', style: TextStyle(color: theme.colorScheme.error)),
+                subtitle: const Text('Removes your account, progress, duels and picture'),
+                onTap: () => _confirmDelete(context),
+              ),
             _Header('About', theme),
             const AboutListTile(
               icon: Icon(Icons.info_outline),
@@ -193,6 +207,103 @@ Future<void> _confirmLogout(BuildContext context) async {
     ),
   );
   if (ok == true) await Account.instance.signOut();
+}
+
+Future<void> _editName(BuildContext context) async {
+  final controller = TextEditingController(text: Account.instance.name);
+  final name = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Your name'),
+      content: TextField(
+        controller: controller,
+        autofocus: true,
+        maxLength: 40,
+        textCapitalization: TextCapitalization.words,
+        decoration: const InputDecoration(helperText: 'Shown on the leaderboard and in duels'),
+        onSubmitted: (v) => Navigator.of(context).pop(v),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        FilledButton(onPressed: () => Navigator.of(context).pop(controller.text), child: const Text('Save')),
+      ],
+    ),
+  );
+  controller.dispose();
+  final trimmed = name?.trim() ?? '';
+  if (trimmed.isEmpty || trimmed == Account.instance.name || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await Account.instance.setName(trimmed);
+    messenger.showSnackBar(SnackBar(content: Text('Hi, $trimmed!')));
+  } catch (_) {
+    messenger.showSnackBar(const SnackBar(content: Text('Could not save your name. Check your internet connection.')));
+  }
+}
+
+/// Asks the user to type DELETE before deleting the account for good.
+Future<void> _confirmDelete(BuildContext context) async {
+  final typed = TextEditingController();
+  final ok = await showDialog<bool>(
+    context: context,
+    builder: (context) => StatefulBuilder(
+      builder: (context, setState) => AlertDialog(
+        icon: Icon(Icons.warning_amber_rounded, color: Theme.of(context).colorScheme.error, size: 36),
+        title: const Text('Delete your account?'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'This deletes your account for good: your progress, XP, badges, leaderboard place, '
+              'duels and profile picture. It can\'t be undone.',
+            ),
+            const SizedBox(height: 12),
+            const Text('Type DELETE to confirm:'),
+            TextField(
+              controller: typed,
+              autocorrect: false,
+              textCapitalization: TextCapitalization.characters,
+              onChanged: (_) => setState(() {}),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Theme.of(context).colorScheme.error),
+            onPressed: typed.text.trim().toUpperCase() == 'DELETE' ? () => Navigator.of(context).pop(true) : null,
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    ),
+  );
+  typed.dispose();
+  if (ok != true || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  final navigator = Navigator.of(context);
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => const Center(child: CircularProgressIndicator()),
+  );
+  try {
+    await Account.instance.deleteAccount();
+    navigator.pop();
+    messenger.showSnackBar(const SnackBar(content: Text('Your account was deleted. Thanks for learning with BIM Sign!')));
+  } catch (e) {
+    navigator.pop();
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          e is PostgrestException && e.code == 'PGRST202'
+              ? 'Deleting accounts isn\'t set up yet (supabase/015_delete_account.sql).'
+              : 'Could not delete your account. Check your internet connection and try again.',
+        ),
+      ),
+    );
+  }
 }
 
 class _Header extends StatelessWidget {

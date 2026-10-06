@@ -111,6 +111,9 @@ class ProgressSync {
     });
   }
 
+  /// Drops a waiting upload (the account is being deleted).
+  void cancelUpload() => _pushTimer?.cancel();
+
   /// Uploads now if an upload is waiting (e.g. before logging out).
   Future<void> flush() async {
     if (_pushTimer?.isActive ?? false) {

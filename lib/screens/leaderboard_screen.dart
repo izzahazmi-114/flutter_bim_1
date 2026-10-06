@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../services/account.dart';
+import '../services/duel_service.dart';
 import '../services/leaderboard.dart';
 import '../services/progress_sync.dart';
 import '../services/user_data.dart';
@@ -642,6 +643,12 @@ Future<void> showXpGuide(BuildContext context) {
               ),
               _XpRule(emoji: '🚀', what: 'Sign Defender, per letter blasted', xp: '+${UserData.defenderXp(1)}'),
               _XpRule(emoji: '👋', what: 'Bimo Says, per round won', xp: '+${UserData.bimoSaysXp(1)}'),
+              _XpRule(emoji: '✅', what: 'True or False, per right answer', xp: '+${UserData.trueFalseXp(1)}'),
+              _XpRule(
+                emoji: '⚔️',
+                what: 'Friend Duel (more for right answers)',
+                xp: '+${UserData.duelXp(0)}–${UserData.duelXp(DuelService.questionCount)}',
+              ),
               const _XpRule(
                 emoji: '📷',
                 what: 'Sign recognised by the camera (up to ${UserData.maxRecognitionXpPerDay} a day)',

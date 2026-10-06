@@ -6,21 +6,29 @@ import 'package:flutter/services.dart';
 
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
+import '../services/duel_service.dart';
 import '../services/sfx.dart';
 import '../services/sign_repository.dart';
 import '../services/speed_run_words.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
+import '../widgets/confetti.dart';
+import '../widgets/glow_button.dart';
 import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
+import 'duel_result_screen.dart';
 import 'spell_run_screen.dart';
 
 /// Fingerspelling reception practice: a word is flashed letter by letter and
 /// the user types what they saw. Each word read correctly speeds up the
 /// next one; three wrong answers end the run.
 class SpeedRunScreen extends StatefulWidget {
-  const SpeedRunScreen({super.key});
+  const SpeedRunScreen({super.key, this.duel});
+
+  /// Play this Friend Duel's ten words, in order and without lives; the
+  /// points are sent to the duel at the end.
+  final Duel? duel;
 
   /// Letters per second for each level; one level up per word read.
   static const speeds = [1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0, 5.0, 6.0];
@@ -70,6 +78,15 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
   /// Bumped to cancel a playback that is still running.
   int _run = 0;
 
+  /// Duel mode: next word to play, and time since the first one.
+  int _duelIndex = 0;
+  final _duelClock = Stopwatch();
+
+  bool get _isDuel => widget.duel != null;
+
+  /// Another word to come: in a duel until all are played, else while alive.
+  bool get _hasNext => _isDuel ? _duelIndex < _words.length : _lives > 0;
+
   double get _speed => SpeedRunScreen.speeds[_level];
 
   @override
@@ -89,12 +106,14 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
     for (final s in letters.values) {
       precacheImage(s.imageProvider, context);
     }
+    final duelWords = widget.duel?.words;
     setState(() {
       _letters = letters;
       // Only words whose every letter has a photo.
-      _words = words.where((w) => w.word.split('').every(letters.containsKey)).toList();
+      _words = (duelWords ?? words).where((w) => w.word.split('').every(letters.containsKey)).toList();
       _loading = false;
     });
+    if (duelWords != null) _start();
   }
 
   @override
@@ -116,12 +135,17 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
       _topSpeedTenths = 0;
       _newBest = false;
       _used.clear();
+      _duelIndex = 0;
     });
+    _duelClock
+      ..reset()
+      ..start();
     _nextWord(countdown: 3);
   }
 
   /// Short words first, longer ones as the speed goes up.
   SpeedRunWord _pickWord() {
+    if (_isDuel) return _words[_duelIndex++];
     final group = _level < 2
         ? WordLength.short
         : _level < 5
@@ -212,7 +236,7 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
       HapticFeedback.lightImpact();
     } else {
       verdict = _Verdict.wrong;
-      _lives--;
+      if (!_isDuel) _lives--;
       Sfx.play(Sound.wrong);
     }
 
@@ -227,8 +251,12 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
   }
 
   void _continue() {
-    if (_lives > 0) {
+    if (_hasNext) {
       _nextWord();
+      return;
+    }
+    if (_isDuel) {
+      _sendDuel();
       return;
     }
     final newBest = UserData.instance.recordSpeedRun(words: _wordsRead, topSpeedTenths: _topSpeedTenths);
@@ -237,6 +265,56 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
       _newBest = newBest;
       _phase = _Phase.over;
     });
+  }
+
+  /// Duel mode: save the points to the duel, then show who won.
+  Future<void> _sendDuel({bool gaveUp = false}) async {
+    _run++;
+    _duelClock.stop();
+    final duel = widget.duel!;
+    while (mounted) {
+      try {
+        await DuelService.submitGame(
+          duel.id,
+          score: _points,
+          timeMs: _duelClock.elapsedMilliseconds,
+          stats: {'words': _wordsRead, 'topSpeed': _topSpeedTenths, 'total': _words.length},
+        );
+        break;
+      } catch (_) {
+        if (!mounted) return;
+        final retry = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('Could not save'),
+            content: const Text('Check your internet connection and try again.'),
+            actions: [FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Try again'))],
+          ),
+        );
+        if (retry != true) return;
+      }
+    }
+    if (!gaveUp) UserData.instance.recordSpeedRun(words: _wordsRead, topSpeedTenths: _topSpeedTenths);
+    UserData.instance.countDuelPlayed();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => DuelResultScreen(duelId: duel.id)));
+  }
+
+  /// Leaving a duel early sends the points so far.
+  Future<void> _leaveDuel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave the duel?'),
+        content: const Text('Words you haven\'t played will score 0.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep playing')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (ok == true && mounted) await _sendDuel(gaveUp: true);
   }
 
   /// Edit distance (insertions, deletions, substitutions).
@@ -256,37 +334,58 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('⚡ Speed Run'),
-        actions: [
-          if (_phase != _Phase.intro && _phase != _Phase.over)
-            Padding(
-              padding: const EdgeInsets.only(right: 16),
-              child: Row(
-                children: [
-                  for (var i = 0; i < SpeedRunScreen.lives; i++)
-                    Padding(
-                      padding: const EdgeInsets.only(left: 2),
-                      child: AnimatedScale(
-                        scale: i < _lives ? 1 : 0.8,
-                        duration: const Duration(milliseconds: 250),
-                        child: Text(i < _lives ? '❤️' : '🤍', style: const TextStyle(fontSize: 20)),
+    final inGame = _phase != _Phase.intro && _phase != _Phase.over;
+    return PopScope(
+      canPop: !_isDuel || !inGame,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveDuel();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(_isDuel ? '⚔️ Speed Run Duel' : '⚡ Speed Run'),
+          actions: [
+            if (_isDuel && inGame)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Center(
+                  child: Text(
+                    'Word ${max(1, _duelIndex)}/${_words.length}',
+                    style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                ),
+              )
+            else if (inGame)
+              Padding(
+                padding: const EdgeInsets.only(right: 16),
+                child: Row(
+                  children: [
+                    for (var i = 0; i < SpeedRunScreen.lives; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(left: 2),
+                        child: AnimatedScale(
+                          scale: i < _lives ? 1 : 0.7,
+                          duration: const Duration(milliseconds: 300),
+                          curve: Curves.easeOutBack,
+                          child: Text(i < _lives ? '❤️' : '🤍', style: const TextStyle(fontSize: 20)),
+                        ),
                       ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
-        ],
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : switch (_phase) {
-                _Phase.intro => _intro(context),
-                _Phase.over => _results(context),
-                _ => _game(context),
-              },
+          ],
+        ),
+        body: SafeArea(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  child: switch (_phase) {
+                    _Phase.intro => KeyedSubtree(key: const ValueKey('intro'), child: _intro(context)),
+                    _Phase.over => KeyedSubtree(key: const ValueKey('over'), child: _results(context)),
+                    _ => KeyedSubtree(key: const ValueKey('game'), child: _game(context)),
+                  },
+                ),
+        ),
       ),
     );
   }
@@ -295,58 +394,54 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
     final theme = Theme.of(context);
     final data = UserData.instance;
     return ListView(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        const Center(child: Mascot(size: 150, mood: MascotMood.happy, celebrateOnStart: true)),
-        const SizedBox(height: 12),
-        Text(
-          'Can you read fingerspelling?',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800),
+        const _SpeedHero(),
+        const SizedBox(height: 14),
+        GridView.count(
+          crossAxisCount: 2,
+          shrinkWrap: true,
+          physics: const NeverScrollableScrollPhysics(),
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          childAspectRatio: 2.3,
+          children: const [
+            _RuleTile(emoji: '👀', text: 'Watch a word being spelled'),
+            _RuleTile(emoji: '⌨️', text: 'Type the word you saw'),
+            _RuleTile(emoji: '⚡', text: 'Right answers make it faster'),
+            _RuleTile(emoji: '❤️', text: '${SpeedRunScreen.lives} lives to lose'),
+          ],
         ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('👀', 'Watch a word spelled letter by letter'),
-          ('⌨️', 'Type the word you saw'),
-          ('⚡', 'Every right answer makes the next word faster'),
-          ('❤️', '${SpeedRunScreen.lives} lives — a wrong answer costs one'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
-              ],
-            ),
-          ),
-        const SizedBox(height: 16),
-        if (data.speedRunTopSpeed > 0)
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceAround,
-                children: [
-                  _Stat(label: 'Top speed', value: '${SpeedRunScreen.formatSpeed(data.speedRunTopSpeed / 10)}/sec'),
-                  _Stat(label: 'Most words', value: '${data.speedRunBestWords}'),
-                ],
+        if (data.speedRunTopSpeed > 0) ...[
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _StatTile(
+                  emoji: '🏎️',
+                  label: 'Top speed',
+                  value: '${SpeedRunScreen.formatSpeed(data.speedRunTopSpeed / 10)}/s',
+                  color: _pink,
+                ),
               ),
-            ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(emoji: '📖', label: 'Most words', value: '${data.speedRunBestWords}', color: _amber),
+              ),
+            ],
           ),
+        ],
         const SizedBox(height: 16),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.bolt_rounded),
-          label: const Text('Read it — watch & type', style: TextStyle(fontSize: 16)),
+        GlowButton(
+          label: 'Read it — watch & type',
+          icon: Icons.bolt_rounded,
+          colors: const [_pink, _amber],
           onPressed: _words.isEmpty ? null : _start,
         ),
-        const SizedBox(height: 12),
-        FilledButton.tonalIcon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.back_hand_rounded),
-          label: const Text('Spell it — sign to the camera', style: TextStyle(fontSize: 16)),
+        const SizedBox(height: 10),
+        _OutlineGradientButton(
+          label: 'Spell it — sign to the camera',
+          icon: Icons.back_hand_rounded,
           onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpellRunScreen())),
         ),
         Padding(
@@ -366,39 +461,73 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
   Widget _game(BuildContext context) {
     final theme = Theme.of(context);
     final size = MediaQuery.sizeOf(context);
-    final stage = min(size.width - 48, size.height * 0.36);
+    final stage = min(size.width - 48, size.height * 0.34);
     return ListView(
-      padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
       children: [
         Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          crossAxisAlignment: CrossAxisAlignment.end,
           children: [
-            Chip(
-              avatar: const Text('⚡'),
-              label: Text('${SpeedRunScreen.formatSpeed(_speed)} letters/s'),
-              visualDensity: VisualDensity.compact,
-            ),
-            Chip(
-              avatar: const Text('⭐'),
-              label: Text('$_points'),
-              visualDensity: VisualDensity.compact,
+            _Speedometer(level: _level, speed: _speed),
+            const Spacer(),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text('POINTS', style: theme.textTheme.labelSmall?.copyWith(letterSpacing: 1.5)),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(end: _points.toDouble()),
+                  duration: const Duration(milliseconds: 600),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => ShaderMask(
+                    shaderCallback: (r) => const LinearGradient(colors: [_pink, _amber]).createShader(r),
+                    child: Text(
+                      '⭐ ${v.round()}',
+                      style: const TextStyle(color: Colors.white, fontSize: 28, fontWeight: FontWeight.w900),
+                    ),
+                  ),
+                ),
+                Text('$_wordsRead words', style: theme.textTheme.bodySmall),
+              ],
             ),
           ],
         ),
         const SizedBox(height: 12),
         Center(
           child: Container(
-            width: stage,
-            height: stage,
+            width: stage + 8,
+            height: stage + 8,
+            padding: const EdgeInsets.all(4),
             decoration: BoxDecoration(
-              color: theme.colorScheme.surfaceContainerHighest,
-              borderRadius: BorderRadius.circular(AppTheme.radius + 8),
+              gradient: const LinearGradient(
+                colors: [_pink, _amber],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(AppTheme.radius + 12),
+              boxShadow: [BoxShadow(color: _pink.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 6))],
             ),
-            clipBehavior: Clip.antiAlias,
-            child: _stage(theme),
+            child: Container(
+              decoration: BoxDecoration(
+                color: theme.colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(AppTheme.radius + 8),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_phase == _Phase.playing) _SpeedLines(speed: _speed),
+                  _stage(theme),
+                ],
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: 12,
+          child: _phase == _Phase.playing ? _LetterDots(count: _word.length, shown: _shown) : null,
+        ),
+        const SizedBox(height: 12),
         ..._controls(theme),
       ],
     );
@@ -409,17 +538,7 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
     switch (_phase) {
       case _Phase.countdown:
         return Center(
-          child: TweenAnimationBuilder<double>(
-            key: ValueKey(_countdown),
-            tween: Tween(begin: 1.6, end: 1),
-            duration: const Duration(milliseconds: 300),
-            curve: Curves.easeOutBack,
-            builder: (context, scale, child) => Transform.scale(scale: scale, child: child),
-            child: Text(
-              '$_countdown',
-              style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.w900, color: BimColors.blue),
-            ),
-          ),
+          child: _CountdownRing(key: ValueKey(_countdown), value: _countdown),
         );
       case _Phase.playing:
         if (_shown < 0) return const SizedBox.expand();
@@ -455,12 +574,16 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
           Text(
             _phase == _Phase.countdown ? 'Get ready…' : 'Watch closely 👀',
             textAlign: TextAlign.center,
-            style: theme.textTheme.titleMedium,
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
         ];
       case _Phase.answering:
         return [
-          Text('What word was that?', textAlign: TextAlign.center, style: theme.textTheme.titleMedium),
+          Text(
+            'What word was that?',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 12),
           TextField(
             controller: _input,
@@ -471,8 +594,22 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
             enableSuggestions: false,
             keyboardType: TextInputType.visiblePassword, // no predictive text
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp('[a-zA-Z ]'))],
-            style: theme.textTheme.headlineSmall?.copyWith(letterSpacing: 4, fontWeight: FontWeight.w700),
-            decoration: const InputDecoration(hintText: 'Type the word', border: OutlineInputBorder()),
+            style: theme.textTheme.headlineMedium?.copyWith(letterSpacing: 6, fontWeight: FontWeight.w900),
+            decoration: InputDecoration(
+              hintText: 'TYPE IT',
+              hintStyle: TextStyle(letterSpacing: 4, color: theme.colorScheme.onSurfaceVariant.withValues(alpha: 0.5)),
+              filled: true,
+              fillColor: _pink.withValues(alpha: 0.06),
+              contentPadding: const EdgeInsets.symmetric(vertical: 16),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: _pink.withValues(alpha: 0.35), width: 2),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: const BorderSide(color: _pink, width: 2.5),
+              ),
+            ),
             onSubmitted: (_) => _submit(),
           ),
           const SizedBox(height: 12),
@@ -480,47 +617,44 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
             children: [
               Expanded(
                 child: OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size.fromHeight(50),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                  ),
                   icon: const Icon(Icons.replay_rounded),
                   label: const Text('Replay'),
                   onPressed: _replayUsed ? null : _replay,
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: FilledButton(onPressed: _submit, child: const Text('Check'))),
+              Expanded(
+                child: GlowButton(
+                  label: 'Check',
+                  icon: Icons.check_rounded,
+                  colors: const [_pink, _amber],
+                  onPressed: _submit,
+                ),
+              ),
             ],
           ),
           if (!_replayUsed)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                'Replay halves the points',
-                textAlign: TextAlign.center,
-                style: theme.textTheme.bodySmall,
-              ),
+              child: Text('Replay halves the points', textAlign: TextAlign.center, style: theme.textTheme.bodySmall),
             ),
           TextButton(onPressed: () => _submit(skip: true), child: const Text("Don't know")),
         ];
       default:
-        final (title, color) = switch (_verdict!) {
-          _Verdict.correct => ('Betul! +$_lastPoints ⭐', Colors.green),
-          _Verdict.almost => ('So close! One letter off', Colors.orange),
-          _Verdict.wrong => (_guess.isEmpty ? 'The word was…' : 'Not quite!', Colors.red),
-        };
         return [
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800, color: color.shade700),
+          _VerdictCard(
+            verdict: _verdict!,
+            points: _lastPoints,
+            noGuess: _guess.isEmpty,
+            spedUp: _spedUp ? SpeedRunScreen.formatSpeed(_speed) : null,
           ),
-          if (_spedUp)
-            Text(
-              'Speeding up to ${SpeedRunScreen.formatSpeed(_speed)} letters/sec ⚡',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium,
-            ),
           if (_verdict != _Verdict.correct && _guess.isNotEmpty)
             Padding(
-              padding: const EdgeInsets.only(top: 4),
+              padding: const EdgeInsets.only(top: 8),
               child: Text('You typed: $_guess', textAlign: TextAlign.center, style: theme.textTheme.bodyMedium),
             ),
           if (_meaning?.trim().isNotEmpty ?? false)
@@ -535,10 +669,11 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
           const SizedBox(height: 12),
           _WordReview(word: _word, guess: _guess, letters: _letters),
           const SizedBox(height: 16),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(48)),
+          GlowButton(
+            label: _hasNext ? 'Next word' : 'See results',
+            icon: _hasNext ? Icons.arrow_forward_rounded : Icons.flag_rounded,
+            colors: const [_pink, _amber],
             onPressed: _continue,
-            child: Text(_lives > 0 ? 'Next word' : 'See results'),
           ),
         ];
     }
@@ -547,63 +682,589 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
   Widget _results(BuildContext context) {
     final theme = Theme.of(context);
     final good = _wordsRead >= 3;
-    return ListView(
-      padding: const EdgeInsets.all(24),
+    return Stack(
       children: [
-        Center(
-          child: Mascot(
-            size: 150,
-            mood: good ? MascotMood.happy : (_wordsRead == 0 ? MascotMood.sad : MascotMood.idle),
-            celebrateOnStart: good,
-          ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          _wordsRead == 0
-              ? "Don't give up — try again!"
-              : good
-              ? 'Hebat! Quick eyes! 🎉'
-              : 'Nice try — keep practising!',
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-        ),
-        if (_wordsRead > 0) XpChip(UserData.speedRunXp(_wordsRead)),
-        if (_newBest)
-          const Padding(
-            padding: EdgeInsets.only(top: 8),
-            child: Center(
-              child: Chip(
-                avatar: Icon(Icons.emoji_events, color: Colors.amber),
-                label: Text('New best!'),
+        ListView(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [_pink, _amber],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(28),
+              ),
+              child: Column(
+                children: [
+                  Mascot(
+                    size: 110,
+                    mood: good ? MascotMood.happy : (_wordsRead == 0 ? MascotMood.sad : MascotMood.idle),
+                    celebrateOnStart: good,
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    _wordsRead == 0
+                        ? "Don't give up — try again!"
+                        : good
+                        ? 'Hebat! Quick eyes! 🎉'
+                        : 'Nice try — keep practising!',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                  ),
+                  TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: _wordsRead.toDouble()),
+                    duration: const Duration(milliseconds: 900),
+                    curve: Curves.easeOutCubic,
+                    builder: (context, v, _) => Text(
+                      '${v.round()}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 56,
+                        fontWeight: FontWeight.w900,
+                        shadows: [Shadow(color: Colors.black26, blurRadius: 12)],
+                      ),
+                    ),
+                  ),
+                  Text(
+                    _wordsRead == 1 ? 'word read' : 'words read',
+                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w700),
+                  ),
+                ],
               ),
             ),
-          ),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _Stat(label: 'Words read', value: '$_wordsRead'),
-                _Stat(
-                  label: 'Top speed',
-                  value: _topSpeedTenths == 0 ? '–' : '${SpeedRunScreen.formatSpeed(_topSpeedTenths / 10)}/sec',
+            if (_wordsRead > 0) XpChip(UserData.speedRunXp(_wordsRead)),
+            if (_newBest)
+              const Padding(
+                padding: EdgeInsets.only(top: 8),
+                child: Center(
+                  child: Chip(
+                    avatar: Icon(Icons.emoji_events, color: Colors.amber),
+                    label: Text('New best!'),
+                  ),
                 ),
-                _Stat(label: 'Points', value: '$_points'),
+              ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: _StatTile(
+                    emoji: '🏎️',
+                    label: 'Top speed',
+                    value: _topSpeedTenths == 0 ? '–' : '${SpeedRunScreen.formatSpeed(_topSpeedTenths / 10)}/s',
+                    color: _pink,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatTile(emoji: '⭐', label: 'Points', value: '$_points', color: _amber),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatTile(
+                    emoji: '⚡',
+                    label: 'Level',
+                    value: '${_level + 1}/${SpeedRunScreen.speeds.length}',
+                    color: const Color(0xFF8B5CF6),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 20),
+            GlowButton(label: 'Play again', icon: Icons.bolt_rounded, colors: const [_pink, _amber], onPressed: _start),
+            const SizedBox(height: 4),
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: Text('Done', style: theme.textTheme.titleSmall),
+            ),
+          ],
+        ),
+        if (good) const Positioned.fill(child: Confetti(pieces: 50)),
+      ],
+    );
+  }
+}
+
+const _pink = Color(0xFFEC4899);
+const _amber = Color(0xFFF59E0B);
+
+// ---- Intro ---------------------------------------------------------------------
+
+/// Gradient banner with Bimo and racing speed lines streaking past.
+class _SpeedHero extends StatefulWidget {
+  const _SpeedHero();
+
+  @override
+  State<_SpeedHero> createState() => _SpeedHeroState();
+}
+
+class _SpeedHeroState extends State<_SpeedHero> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) && !_anim.isAnimating) _anim.repeat();
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 200,
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [_pink, _amber], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(28),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AnimatedBuilder(
+            animation: _anim,
+            builder: (context, _) => CustomPaint(painter: _StreaksPainter(_anim.value, alpha: 0.35)),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                AnimatedBuilder(
+                  animation: _anim,
+                  // Leaning forward and bobbing, like running fast.
+                  builder: (context, child) => Transform.translate(
+                    offset: Offset(0, -4 * sin(_anim.value * 2 * pi * 2).abs()),
+                    child: Transform.rotate(angle: 0.12, child: child),
+                  ),
+                  child: const Mascot(size: 120, mood: MascotMood.happy),
+                ),
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Speed Run',
+                        style: TextStyle(color: Colors.white, fontSize: 30, fontWeight: FontWeight.w900, height: 1),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'Can you read fingerspelling fast?',
+                        style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Horizontal speed streaks flying right to left. [t] loops 0 → 1.
+class _StreaksPainter extends CustomPainter {
+  _StreaksPainter(this.t, {this.alpha = 0.3, this.speed = 1});
+
+  final double t;
+  final double alpha;
+  final double speed;
+
+  static final _lines = List.generate(14, (i) {
+    final r = Random(i * 13 + 5);
+    return (r.nextDouble(), r.nextDouble(), 30 + r.nextDouble() * 70, 1 + r.nextDouble() * 2.5, 0.6 + r.nextDouble());
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()..strokeCap = StrokeCap.round;
+    for (final (y, offset, length, width, v) in _lines) {
+      final x = (1 - ((t * v * speed + offset) % 1)) * (size.width + length) - length;
+      paint
+        ..color = Colors.white.withValues(alpha: alpha * (0.4 + 0.6 * v / 1.6))
+        ..strokeWidth = width;
+      canvas.drawLine(Offset(x, y * size.height), Offset(x + length, y * size.height), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StreaksPainter old) => old.t != t;
+}
+
+class _RuleTile extends StatelessWidget {
+  const _RuleTile({required this.emoji, required this.text});
+
+  final String emoji;
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: _pink.withValues(alpha: 0.07), borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 22)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w700),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// White button with a pink → amber border, for the second choice.
+class _OutlineGradientButton extends StatelessWidget {
+  const _OutlineGradientButton({required this.label, required this.icon, required this.onPressed});
+
+  final String label;
+  final IconData icon;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Container(
+      padding: const EdgeInsets.all(2),
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(colors: [_pink, _amber]),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Material(
+        color: theme.colorScheme.surface,
+        borderRadius: BorderRadius.circular(16),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            height: 52,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, color: _pink),
+                const SizedBox(width: 8),
+                Text(
+                  label,
+                  style: const TextStyle(color: _pink, fontSize: 16, fontWeight: FontWeight.w800),
+                ),
               ],
             ),
           ),
         ),
-        const SizedBox(height: 24),
-        FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52)),
-          icon: const Icon(Icons.bolt_rounded),
-          label: const Text('Play again'),
-          onPressed: _start,
-        ),
-        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+      ),
+    );
+  }
+}
+
+// ---- Game ----------------------------------------------------------------------
+
+/// Half-circle gauge: the needle sweeps up as the speed level rises.
+class _Speedometer extends StatelessWidget {
+  const _Speedometer({required this.level, required this.speed});
+
+  final int level;
+  final double speed;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final target = level / (SpeedRunScreen.speeds.length - 1);
+    return SizedBox(
+      width: 120,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+            width: 120,
+            height: 64,
+            child: TweenAnimationBuilder<double>(
+              tween: Tween(end: target),
+              duration: const Duration(milliseconds: 900),
+              curve: Curves.elasticOut,
+              builder: (context, v, _) => CustomPaint(
+                painter: _GaugePainter(
+                  v,
+                  track: theme.colorScheme.surfaceContainerHighest,
+                  needle: theme.colorScheme.onSurface,
+                ),
+              ),
+            ),
+          ),
+          Text.rich(
+            TextSpan(
+              children: [
+                TextSpan(
+                  text: SpeedRunScreen.formatSpeed(speed),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900),
+                ),
+                TextSpan(text: ' letters/s', style: theme.textTheme.labelSmall),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _GaugePainter extends CustomPainter {
+  _GaugePainter(this.value, {required this.track, required this.needle});
+
+  final double value;
+  final Color track;
+  final Color needle;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = Offset(size.width / 2, size.height - 6);
+    final radius = size.width / 2 - 8;
+    final arc = Rect.fromCircle(center: center, radius: radius);
+    canvas.drawArc(
+      arc,
+      pi,
+      pi,
+      false,
+      Paint()
+        ..color = track
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 10
+        ..strokeCap = StrokeCap.round,
+    );
+    final v = value.clamp(0.0, 1.0);
+    if (v > 0) {
+      canvas.drawArc(
+        arc,
+        pi,
+        pi * v,
+        false,
+        Paint()
+          ..shader = const SweepGradient(
+            startAngle: pi,
+            endAngle: 2 * pi,
+            colors: [Color(0xFF22C55E), _amber, _pink],
+          ).createShader(arc)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 10
+          ..strokeCap = StrokeCap.round,
+      );
+    }
+    // The needle may overshoot a little with the bounce.
+    final angle = pi + pi * value.clamp(-0.05, 1.05);
+    final tip = center + Offset(cos(angle), sin(angle)) * (radius - 10);
+    canvas.drawLine(
+      center,
+      tip,
+      Paint()
+        ..color = needle
+        ..strokeWidth = 3.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(center, 6, Paint()..color = _pink);
+  }
+
+  @override
+  bool shouldRepaint(_GaugePainter old) => old.value != value || old.track != track;
+}
+
+/// Speed streaks behind the letters while a word plays; faster at higher speeds.
+class _SpeedLines extends StatefulWidget {
+  const _SpeedLines({required this.speed});
+
+  final double speed;
+
+  @override
+  State<_SpeedLines> createState() => _SpeedLinesState();
+}
+
+class _SpeedLinesState extends State<_SpeedLines> with SingleTickerProviderStateMixin {
+  late final _anim = AnimationController(vsync: this, duration: const Duration(seconds: 2));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) && !_anim.isAnimating) _anim.repeat();
+  }
+
+  @override
+  void dispose() {
+    _anim.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: _anim,
+        builder: (context, _) => CustomPaint(painter: _StreaksPainter(_anim.value, alpha: 0.5, speed: widget.speed)),
+      ),
+    );
+  }
+}
+
+/// One dot per letter; lit dots are letters already shown.
+class _LetterDots extends StatelessWidget {
+  const _LetterDots({required this.count, required this.shown});
+
+  final int count;
+  final int shown;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        for (var i = 0; i < count; i++)
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 150),
+            margin: const EdgeInsets.symmetric(horizontal: 3),
+            width: i == shown ? 22 : 10,
+            height: 10,
+            decoration: BoxDecoration(
+              gradient: i <= shown ? const LinearGradient(colors: [_pink, _amber]) : null,
+              color: i <= shown ? null : theme.colorScheme.surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(999),
+            ),
+          ),
       ],
+    );
+  }
+}
+
+/// 3, 2, 1 with a ring that fills around the number.
+class _CountdownRing extends StatelessWidget {
+  const _CountdownRing({super.key, required this.value});
+
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 550),
+      builder: (context, t, _) => SizedBox(
+        width: 140,
+        height: 140,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            SizedBox.expand(
+              child: CircularProgressIndicator(
+                value: t,
+                strokeWidth: 8,
+                strokeCap: StrokeCap.round,
+                color: _pink,
+                backgroundColor: _pink.withValues(alpha: 0.12),
+              ),
+            ),
+            Transform.scale(
+              scale: 1.6 - 0.6 * Curves.easeOutBack.transform(t.clamp(0, 1)),
+              child: ShaderMask(
+                shaderCallback: (r) => const LinearGradient(colors: [_pink, _amber]).createShader(r),
+                child: Text(
+                  '$value',
+                  style: const TextStyle(color: Colors.white, fontSize: 72, fontWeight: FontWeight.w900),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Coloured card after an answer, popping in: right, almost or wrong.
+class _VerdictCard extends StatelessWidget {
+  const _VerdictCard({required this.verdict, required this.points, required this.noGuess, required this.spedUp});
+
+  final _Verdict verdict;
+  final int points;
+  final bool noGuess;
+
+  /// New speed if this answer sped the game up.
+  final String? spedUp;
+
+  @override
+  Widget build(BuildContext context) {
+    final (emoji, title, colors) = switch (verdict) {
+      _Verdict.correct => ('🎉', 'Betul!', const [Color(0xFF22C55E), Color(0xFF14B8A6)]),
+      _Verdict.almost => ('🤏', 'So close! One letter off', const [Color(0xFFF59E0B), Color(0xFFF97316)]),
+      _Verdict.wrong => ('😮', noGuess ? 'The word was…' : 'Not quite!', const [Color(0xFFEF4444), Color(0xFFEC4899)]),
+    };
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 500),
+      curve: Curves.easeOutBack,
+      builder: (context, t, child) => Transform.scale(
+        scale: 0.7 + 0.3 * t,
+        child: Opacity(opacity: t.clamp(0, 1), child: child),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(color: colors.first.withValues(alpha: 0.35), blurRadius: 14, offset: const Offset(0, 5)),
+          ],
+        ),
+        child: Row(
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 34)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                  ),
+                  if (spedUp != null)
+                    Text(
+                      '⚡ Speeding up to $spedUp letters/s',
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.95), fontWeight: FontWeight.w700),
+                    ),
+                ],
+              ),
+            ),
+            if (points > 0)
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 800),
+                curve: const Interval(0.3, 1, curve: Curves.elasticOut),
+                builder: (context, t, child) => Transform.scale(scale: t, child: child),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                  child: Text(
+                    '+$points ⭐',
+                    style: TextStyle(color: colors.first, fontWeight: FontWeight.w900, fontSize: 16),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -633,6 +1294,7 @@ class _LetterFrame extends StatelessWidget {
 
 /// The answer as small letter photos, each marked right or wrong against
 /// what the user typed, so they can see which handshapes they mixed up.
+/// The tiles flip in one after another.
 class _WordReview extends StatelessWidget {
   const _WordReview({required this.word, required this.guess, required this.letters});
 
@@ -642,7 +1304,6 @@ class _WordReview extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return Wrap(
       alignment: WrapAlignment.center,
       spacing: 6,
@@ -651,25 +1312,47 @@ class _WordReview extends StatelessWidget {
         for (var i = 0; i < word.length; i++)
           () {
             final ok = i < guess.length && guess[i] == word[i];
-            final color = ok ? Colors.green : Colors.red;
-            return Column(
-              children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    border: Border.all(color: color, width: 2),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: SignImage(letters[word[i]]!, fit: BoxFit.cover, decodeWidth: 44),
+            final color = ok ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
+            final delay = 200 + 90 * i;
+            return TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0, end: 1),
+              duration: Duration(milliseconds: delay + 350),
+              curve: Interval(delay / (delay + 350), 1, curve: Curves.easeOutBack),
+              builder: (context, t, child) => Opacity(
+                opacity: t.clamp(0, 1),
+                child: Transform(
+                  alignment: Alignment.center,
+                  transform: Matrix4.identity()
+                    ..setEntry(3, 2, 0.002)
+                    ..rotateY((1 - t) * pi / 2),
+                  child: child,
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  word[i],
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800, color: color.shade700),
+              ),
+              child: Container(
+                width: 48,
+                decoration: BoxDecoration(
+                  color: color.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: color, width: 2),
                 ),
-              ],
+                clipBehavior: Clip.antiAlias,
+                child: Column(
+                  children: [
+                    SizedBox(
+                      width: 48,
+                      height: 44,
+                      child: SignImage(letters[word[i]]!, fit: BoxFit.cover, decodeWidth: 48),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 2),
+                      child: Text(
+                        word[i],
+                        style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16, color: color),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             );
           }(),
       ],
@@ -677,25 +1360,35 @@ class _WordReview extends StatelessWidget {
   }
 }
 
-class _Stat extends StatelessWidget {
-  const _Stat({required this.label, required this.value});
+class _StatTile extends StatelessWidget {
+  const _StatTile({required this.emoji, required this.label, required this.value, required this.color});
 
+  final String emoji;
   final String label;
   final String value;
+  final Color color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    // Shares the row equally and shrinks on narrow phones.
-    return Expanded(
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Column(
-          children: [
-            Text(value, style: theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w800)),
-            Text(label, style: theme.textTheme.bodySmall),
-          ],
-        ),
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(emoji, style: const TextStyle(fontSize: 20)),
+          FittedBox(
+            child: Text(
+              value,
+              style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900, color: color),
+            ),
+          ),
+          Text(label, style: theme.textTheme.bodySmall),
+        ],
       ),
     );
   }

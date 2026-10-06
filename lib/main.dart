@@ -6,6 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
 import 'screens/dictionary_screen.dart';
+import 'screens/duel_result_screen.dart';
 import 'screens/learn_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recognize_screen.dart';
@@ -13,11 +14,13 @@ import 'screens/achievements_screen.dart';
 import 'screens/splash_screen.dart';
 import 'services/achievements.dart';
 import 'services/crash_report.dart';
+import 'services/duel_watcher.dart';
 import 'services/progress_sync.dart';
 import 'services/sfx.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
 import 'theme/app_theme.dart';
+import 'widgets/duel_toast.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -31,6 +34,7 @@ Future<void> main() async {
   await UserData.instance.init(prefs);
   await Achievements.instance.init(prefs);
   ProgressSync.instance.init(prefs);
+  DuelWatcher.instance.init(prefs);
   runApp(const BimApp());
 }
 
@@ -84,11 +88,13 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _checkCrash();
     Achievements.instance.addListener(_showUnlocks);
+    DuelWatcher.instance.addListener(_showDuelResults);
   }
 
   @override
   void dispose() {
     Achievements.instance.removeListener(_showUnlocks);
+    DuelWatcher.instance.removeListener(_showDuelResults);
     super.dispose();
   }
 
@@ -107,6 +113,26 @@ class _HomeShellState extends State<HomeShell> {
       await showAchievementUnlocked(context, unlock.achievement, unlock.level);
     }
     _showingBadge = false;
+  }
+
+  bool _showingDuel = false;
+
+  /// "Your friend finished the duel" banners, one at a time.
+  Future<void> _showDuelResults() async {
+    if (_showingDuel) return;
+    _showingDuel = true;
+    while (mounted) {
+      final duel = DuelWatcher.instance.pending;
+      if (duel == null) break;
+      DuelWatcher.instance.take();
+      Sfx.play(Sound.badge);
+      await showDuelToast(
+        context,
+        duel,
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => DuelResultScreen(duelId: duel.id))),
+      );
+    }
+    _showingDuel = false;
   }
 
   /// If the app crashed last time, show the report and open on the Dictionary

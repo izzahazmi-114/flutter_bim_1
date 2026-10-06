@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'duel_service.dart';
 import 'progress_sync.dart';
 
 /// Learner login (Supabase Auth, email + password). Optional: guests can use
@@ -70,6 +71,12 @@ class Account extends ChangeNotifier {
     await _online.auth.updateUser(UserAttributes(data: {'avatar_url': url}));
     ProgressSync.instance.scheduleUpload(); // shows it on the leaderboard
     notifyListeners();
+    // And in the user's duels, before the old picture is deleted.
+    try {
+      await DuelService.updateMyProfile();
+    } catch (e) {
+      debugPrint('Account: could not update duel pictures ($e)');
+    }
   }
 
   Future<void> _deleteAvatars({String? except}) async {
@@ -80,6 +87,42 @@ class Account extends ChangeNotifier {
       if (old.isNotEmpty) await storage.remove(old);
     } catch (e) {
       debugPrint('Account: could not delete old pictures ($e)'); // harmless leftovers
+    }
+  }
+
+  /// Changes the display name (leaderboard and duels too).
+  Future<void> setName(String name) async {
+    await _online.auth.updateUser(UserAttributes(data: {'name': name.trim()}));
+    notifyListeners();
+    ProgressSync.instance.scheduleUpload();
+    try {
+      await DuelService.updateMyProfile();
+    } catch (e) {
+      debugPrint('Account: could not update duel names ($e)');
+    }
+  }
+
+  /// Emails a code for setting a new password (the "Reset Password" email
+  /// template must show {{ .Token }}; see the login screen).
+  Future<void> sendPasswordCode(String email) => _online.auth.resetPasswordForEmail(email.trim());
+
+  /// Checks the emailed code (which logs the user in) and sets [password].
+  Future<void> resetPassword({required String email, required String code, required String password}) async {
+    await _online.auth.verifyOTP(email: email.trim(), token: code.trim(), type: OtpType.recovery);
+    await _online.auth.updateUser(UserAttributes(password: password));
+  }
+
+  /// Deletes the account and everything saved with it (supabase/015_delete_account.sql),
+  /// then leaves this phone as a fresh guest.
+  Future<void> deleteAccount() async {
+    ProgressSync.instance.cancelUpload();
+    await _deleteAvatars();
+    await _online.rpc('delete_my_account');
+    try {
+      // The user is gone, so only forget the session on this phone.
+      await _online.auth.signOut(scope: SignOutScope.local);
+    } catch (e) {
+      debugPrint('Account: sign out after delete ($e)');
     }
   }
 

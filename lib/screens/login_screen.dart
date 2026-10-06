@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../services/account.dart';
 import '../widgets/mascot.dart';
+import 'forgot_password_screen.dart';
 
 /// Log in or create a learner account, so progress is kept across phones.
 /// Pops with true once logged in.
@@ -60,6 +61,13 @@ class _LoginScreenState extends State<LoginScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _forgot() async {
+    final loggedIn = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => ForgotPasswordScreen(email: _email.text)),
+    );
+    if (loggedIn == true && mounted) Navigator.of(context).pop(true);
   }
 
   Future<void> _showConfirmEmail() async {
@@ -133,6 +141,14 @@ class _LoginScreenState extends State<LoginScreen> {
               onFieldSubmitted: (_) => _submit(),
               validator: (v) => (v ?? '').length < 6 ? 'At least 6 characters' : null,
             ),
+            if (!_creating)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _busy ? null : _forgot,
+                  child: const Text('Forgot password?'),
+                ),
+              ),
             if (_error != null) ...[
               const SizedBox(height: 12),
               Text(_error!, style: TextStyle(color: theme.colorScheme.error)),

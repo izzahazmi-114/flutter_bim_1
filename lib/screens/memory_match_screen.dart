@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
+import '../services/duel_service.dart';
 import '../services/sfx.dart';
 import '../services/sign_motion.dart';
 import '../services/sign_repository.dart';
@@ -18,6 +19,7 @@ import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/sign_motion_view.dart';
 import '../widgets/xp_chip.dart';
+import 'duel_result_screen.dart';
 
 /// Board sizes: pairs and columns.
 enum MemoryLevel {
@@ -52,7 +54,11 @@ const _categories = {
 /// Flip cards to pair each sign picture with its letter, number or word.
 /// No camera, so it works anywhere. Fewer moves = more stars and XP.
 class MemoryMatchScreen extends StatefulWidget {
-  const MemoryMatchScreen({super.key});
+  const MemoryMatchScreen({super.key, this.duel});
+
+  /// Play this Friend Duel's board instead of choosing one; the moves are
+  /// sent to the duel at the end.
+  final Duel? duel;
 
   /// Id for best scores, e.g. "word:8".
   static String boardId(SignMode mode, MemoryLevel level) => '${mode.name}:${level.pairs}';
@@ -103,12 +109,20 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
   void initState() {
     super.initState();
     SignRepository.instance.all().then((signs) {
-      if (mounted) {
-        setState(() {
-          _signs = signs;
-          _loading = false;
-        });
-      }
+      if (!mounted) return;
+      final duel = widget.duel;
+      setState(() {
+        _signs = signs;
+        _loading = false;
+        if (duel != null) {
+          _mode = duel.mode;
+          _level = MemoryLevel.values.firstWhere(
+            (l) => l.pairs * 2 == duel.cards.length,
+            orElse: () => MemoryLevel.medium,
+          );
+        }
+      });
+      if (duel != null) _start();
     });
   }
 
@@ -139,9 +153,24 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
   // ---- Game flow -------------------------------------------------------------
 
   Future<void> _start() async {
-    final picked = (await _pool(_mode)).take(_level.pairs).toList();
-    if (!mounted || picked.length < _level.pairs) return;
-    for (final s in picked.where((s) => s.hasImage)) {
+    final List<_Card> cards;
+    final duel = widget.duel;
+    if (duel != null) {
+      // The duel's board, in its order, so both players get the same one.
+      final byKey = {for (final s in _signs) s.key: s};
+      cards = [
+        for (final c in duel.cards)
+          if (byKey[c.sign] != null) _Card(byKey[c.sign]!, picture: c.picture),
+      ];
+    } else {
+      final picked = (await _pool(_mode)).take(_level.pairs).toList();
+      if (!mounted || picked.length < _level.pairs) return;
+      cards = [
+        for (final s in picked) ...[_Card(s, picture: true), _Card(s, picture: false)],
+      ]..shuffle(_random);
+    }
+    if (!mounted) return;
+    for (final s in cards.map((c) => c.sign).toSet().where((s) => s.hasImage)) {
       precacheImage(s.imageProvider, context);
     }
     _tick?.cancel();
@@ -149,9 +178,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
       ..stop()
       ..reset();
     setState(() {
-      _cards = [
-        for (final s in picked) ...[_Card(s, picture: true), _Card(s, picture: false)],
-      ]..shuffle(_random);
+      _cards = cards;
       _first = null;
       _checking = false;
       _moves = 0;
@@ -231,6 +258,10 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
 
   void _finish() {
     if (!mounted) return;
+    if (widget.duel != null) {
+      _sendDuel();
+      return;
+    }
     final best = UserData.instance.recordMemory(
       MemoryMatchScreen.boardId(_mode, _level),
       pairs: _level.pairs,
@@ -242,6 +273,59 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
     });
   }
 
+  /// Duel mode: save the moves to the duel, then show who won.
+  Future<void> _sendDuel({bool gaveUp = false}) async {
+    final duel = widget.duel!;
+    while (mounted) {
+      try {
+        await DuelService.submitGame(
+          duel.id,
+          score: gaveUp ? 999 : _moves,
+          timeMs: _clock.elapsedMilliseconds,
+          stats: {'pairs': _level.pairs, 'found': _found},
+        );
+        break;
+      } catch (_) {
+        if (!mounted) return;
+        final retry = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (context) => AlertDialog(
+            title: const Text('Could not save'),
+            content: const Text('Check your internet connection and try again.'),
+            actions: [FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Try again'))],
+          ),
+        );
+        if (retry != true) return;
+      }
+    }
+    if (!gaveUp) {
+      UserData.instance.recordMemory(MemoryMatchScreen.boardId(_mode, _level), pairs: _level.pairs, moves: _moves);
+    }
+    UserData.instance.countDuelPlayed();
+    if (!mounted) return;
+    Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => DuelResultScreen(duelId: duel.id)));
+  }
+
+  /// Leaving a duel mid-game counts as giving up.
+  Future<void> _leaveDuel() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Leave the duel?'),
+        content: const Text('Your friend will win this one.'),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(context).pop(false), child: const Text('Keep playing')),
+          FilledButton(onPressed: () => Navigator.of(context).pop(true), child: const Text('Leave')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    _clock.stop();
+    _tick?.cancel();
+    await _sendDuel(gaveUp: true);
+  }
+
   int get _stars => UserData.memoryStars(pairs: _level.pairs, moves: _moves);
 
   static String _time(Duration d) => '${d.inMinutes}:${(d.inSeconds % 60).toString().padLeft(2, '0')}';
@@ -251,28 +335,36 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
   @override
   Widget build(BuildContext context) {
     final inGame = _phase == _Phase.dealing || _phase == _Phase.playing;
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('🧠 Memory Match'),
-        actions: [
-          if (inGame) IconButton(tooltip: 'New board', icon: const Icon(Icons.refresh_rounded), onPressed: _start),
-        ],
-      ),
-      body: SafeArea(
-        child: _loading
-            ? const Center(child: CircularProgressIndicator())
-            : AnimatedSwitcher(
-                duration: const Duration(milliseconds: 350),
-                transitionBuilder: (child, a) => FadeTransition(
-                  opacity: a,
-                  child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
+    final duel = widget.duel != null;
+    return PopScope(
+      canPop: !duel || !inGame,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leaveDuel();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: Text(duel ? '⚔️ Memory Duel' : '🧠 Memory Match'),
+          actions: [
+            if (inGame && !duel)
+              IconButton(tooltip: 'New board', icon: const Icon(Icons.refresh_rounded), onPressed: _start),
+          ],
+        ),
+        body: SafeArea(
+          child: _loading
+              ? const Center(child: CircularProgressIndicator())
+              : AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 350),
+                  transitionBuilder: (child, a) => FadeTransition(
+                    opacity: a,
+                    child: ScaleTransition(scale: Tween(begin: 0.96, end: 1.0).animate(a), child: child),
+                  ),
+                  child: switch (_phase) {
+                    _Phase.setup => KeyedSubtree(key: const ValueKey('setup'), child: _setup(context)),
+                    _Phase.done => KeyedSubtree(key: const ValueKey('done'), child: _results(context)),
+                    _ => KeyedSubtree(key: const ValueKey('board'), child: _board(context)),
+                  },
                 ),
-                child: switch (_phase) {
-                  _Phase.setup => KeyedSubtree(key: const ValueKey('setup'), child: _setup(context)),
-                  _Phase.done => KeyedSubtree(key: const ValueKey('done'), child: _results(context)),
-                  _ => KeyedSubtree(key: const ValueKey('board'), child: _board(context)),
-                },
-              ),
+        ),
       ),
     );
   }

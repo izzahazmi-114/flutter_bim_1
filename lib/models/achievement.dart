@@ -241,6 +241,82 @@ class Achievement {
         value: data.spellRunBestWords,
       ),
 
+      // ---- Games
+      Achievement(
+        id: 'card_shark',
+        title: 'Card Shark',
+        emoji: '🧠',
+        color: const Color(0xFF14B8A6),
+        describe: (n) => n == 1 ? 'Finish a Memory Match board' : 'Finish $n Memory Match boards',
+        targets: const [1, 10, 50],
+        value: data.stat('memoryGames'),
+      ),
+      Achievement(
+        id: 'photo_memory',
+        title: 'Photographic Memory',
+        emoji: '📸',
+        color: const Color(0xFF0EA5E9),
+        describe: (_) => 'Get 3 stars on a Hard Memory Match board',
+        targets: const [1],
+        value: [for (final m in SignMode.values) data.memoryBestStars('${m.name}:10')].any((s) => s >= 3) ? 1 : 0,
+      ),
+      Achievement(
+        id: 'defender',
+        title: 'Earth Defender',
+        emoji: '🚀',
+        color: const Color(0xFF6D28D9),
+        describe: (n) => 'Blast $n letters in Sign Defender',
+        targets: const [25, 100, 500],
+        value: data.stat('defenderLetters'),
+      ),
+      Achievement(
+        id: 'defender_score',
+        title: 'Space Ace',
+        emoji: '☄️',
+        color: const Color(0xFFF97316),
+        describe: (n) => 'Score $n points in one Sign Defender game',
+        targets: const [200, 600, 1500],
+        value: data.defenderBestScore,
+      ),
+      Achievement(
+        id: 'bimo_says',
+        title: 'Copycat',
+        emoji: '👋',
+        color: const Color(0xFFDB2777),
+        describe: (n) => 'Sign $n in a row in Bimo Says',
+        targets: const [5, 8, 12],
+        value: data.bimoSaysBestAny,
+      ),
+      Achievement(
+        id: 'true_false',
+        title: 'Sharp Eye',
+        emoji: '✅',
+        color: const Color(0xFF22C55E),
+        describe: (n) => 'Get $n right in one True or False round',
+        targets: const [10, 25, 40],
+        value: data.trueFalseBestCorrect,
+      ),
+
+      // ---- Friends
+      Achievement(
+        id: 'duelist',
+        title: 'Duelist',
+        emoji: '⚔️',
+        color: const Color(0xFFEF4444),
+        describe: (n) => n == 1 ? 'Play a Friend Duel' : 'Play $n Friend Duels',
+        targets: const [1, 10, 50],
+        value: data.stat('duels'),
+      ),
+      Achievement(
+        id: 'champion',
+        title: 'Champion',
+        emoji: '🏆',
+        color: const Color(0xFFCA8A04),
+        describe: (n) => n == 1 ? 'Win a Friend Duel' : 'Win $n Friend Duels',
+        targets: const [1, 5, 25],
+        value: data.stat('duelsWon'),
+      ),
+
       // ---- Hidden
       Achievement(
         id: 'night_owl',
