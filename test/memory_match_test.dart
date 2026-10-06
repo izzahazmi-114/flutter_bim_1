@@ -46,6 +46,8 @@ void main() {
     await tester.pumpWidget(MaterialApp(theme: AppTheme.light(), home: const MemoryMatchScreen()));
     await _wait(tester);
     await tester.scrollUntilVisible(find.text('Start'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Start'));
+    await tester.pump();
     await tester.tap(find.text('Start'));
     await _wait(tester);
 
@@ -68,7 +70,8 @@ void main() {
     }
     await _wait(tester);
 
-    expect(find.text('Play again'), findsOneWidget);
+    expect(find.text('Moves'), findsOneWidget);
+    await tester.scrollUntilVisible(find.text('Play again'), 200, scrollable: find.byType(Scrollable).first);
     expect(find.text('Signs you matched'), findsOneWidget);
     expect(UserData.instance.stat('memoryGames'), 1);
     expect(UserData.instance.memoryBestStars('alphabet:6'), greaterThan(0));

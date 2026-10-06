@@ -203,6 +203,47 @@ class UserData extends ChangeNotifier {
     return best;
   }
 
+  // ---- Sign Defender -------------------------------------------------------
+  /// 2 XP per letter blasted.
+  static int defenderXp(int letters) => 2 * letters;
+
+  int get defenderBestScore => _bestScores['defender:score'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new best score.
+  bool recordDefender({required int score, required int letters}) {
+    recordActivity();
+    _addXp(defenderXp(letters), save: false);
+    _bumpStat('defenderGames', save: false);
+    final best = score > defenderBestScore;
+    if (best) {
+      _bestScores['defender:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Bimo Says -------------------------------------------------------------
+  /// 3 XP per round won.
+  static int bimoSaysXp(int rounds) => 3 * rounds;
+
+  /// Longest sequence ever signed back, per sign type ("alphabet", "number").
+  int bimoSaysBest(String mode) => _bestScores['bimosays:$mode'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new longest sequence.
+  bool recordBimoSays(String mode, {required int longest, required int rounds}) {
+    recordActivity();
+    _addXp(bimoSaysXp(rounds), save: false);
+    _bumpStat('bimoSaysGames', save: false);
+    final best = longest > bimoSaysBest(mode);
+    if (best) {
+      _bestScores['bimosays:$mode'] = longest;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
   // ---- Lifetime stats (for badges) ----------------------------------------
   // Kept apart from [history], which is capped and can be cleared.
 

@@ -14,6 +14,8 @@ void main() {
     expect(find.text('⭐ How to earn XP'), findsOneWidget);
     expect(find.text('+10 XP'), findsOneWidget);
     expect(find.text('+5–15 XP'), findsOneWidget);
-    expect(find.text('+3 XP'), findsOneWidget);
+    expect(find.text('+3 XP'), findsNWidgets(2)); // Spell it word, Bimo Says round
+    expect(find.textContaining('Sign Defender'), findsOneWidget);
+    expect(find.textContaining('Bimo Says'), findsOneWidget);
   });
 }

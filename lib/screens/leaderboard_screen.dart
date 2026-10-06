@@ -640,6 +640,8 @@ Future<void> showXpGuide(BuildContext context) {
                 what: 'Memory Match (more for fewer moves)',
                 xp: '+${UserData.memoryXp(pairs: 6, stars: 1)}–${UserData.memoryXp(pairs: 10, stars: 3)}',
               ),
+              _XpRule(emoji: '🚀', what: 'Sign Defender, per letter blasted', xp: '+${UserData.defenderXp(1)}'),
+              _XpRule(emoji: '👋', what: 'Bimo Says, per round won', xp: '+${UserData.bimoSaysXp(1)}'),
               const _XpRule(
                 emoji: '📷',
                 what: 'Sign recognised by the camera (up to ${UserData.maxRecognitionXpPerDay} a day)',

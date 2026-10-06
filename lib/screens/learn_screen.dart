@@ -10,10 +10,12 @@ import '../theme/app_theme.dart';
 import '../theme/learn_style.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/streak_card.dart';
+import 'bimo_says_screen.dart';
 import 'leaderboard_screen.dart';
 import 'lesson_screen.dart';
 import 'memory_match_screen.dart';
 import 'quiz_screen.dart';
+import 'sign_defender_screen.dart';
 import 'sign_detail_screen.dart';
 import 'speed_run_screen.dart';
 import 'topics_screen.dart';
@@ -88,6 +90,10 @@ class LearnScreen extends StatelessWidget {
                     const _SpeedRunCard(),
                     const SizedBox(height: 12),
                     const _MemoryCard(),
+                    const SizedBox(height: 12),
+                    const _DefenderCard(),
+                    const SizedBox(height: 12),
+                    const _BimoSaysCard(),
                   ],
                 );
               },
@@ -508,6 +514,137 @@ class _SpeedRunCard extends StatelessWidget {
                     ),
                     child: Text(
                       'Best ${SpeedRunScreen.formatSpeed(top / 10)}/s',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [BimoSaysScreen].
+class _BimoSaysCard extends StatelessWidget {
+  const _BimoSaysCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final data = UserData.instance;
+    final best = [data.bimoSaysBest('alphabet'), data.bimoSaysBest('number')].reduce((a, b) => a > b ? a : b);
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF97316)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BimoSaysScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Text('👋', style: TextStyle(fontSize: 32)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Bimo Says',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Copy Bimo\'s signs in the right order',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                if (best > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Best $best',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Opens [SignDefenderScreen].
+class _DefenderCard extends StatelessWidget {
+  const _DefenderCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final best = UserData.instance.defenderBestScore;
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF1E1B4B), Color(0xFF6D28D9)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignDefenderScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Text('🚀', style: TextStyle(fontSize: 32)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Sign Defender',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Sign the falling letters before they land',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                if (best > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Best $best',
                       style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
                     ),
                   )
