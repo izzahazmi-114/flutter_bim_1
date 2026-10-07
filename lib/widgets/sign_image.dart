@@ -11,7 +11,7 @@ import 'sign_motion_view.dart';
 /// moving figure (still in thumbnails), or a card with the word if there is
 /// no recording either.
 class SignImage extends StatelessWidget {
-  const SignImage(this.sign, {super.key, this.width, this.height, this.fit, this.decodeWidth});
+  const SignImage(this.sign, {super.key, this.width, this.height, this.fit, this.decodeWidth, this.color});
 
   final Sign sign;
   final double? width;
@@ -22,9 +22,13 @@ class SignImage extends StatelessWidget {
   /// photo, to save memory and keep scrolling smooth on slower phones.
   final double? decodeWidth;
 
+  /// Background for a moving figure or word card, instead of its topic's
+  /// colour (e.g. when the colour would give away the topic in a game).
+  final Color? color;
+
   @override
   Widget build(BuildContext context) {
-    if (!sign.hasImage) return _NoPhoto(sign, width: width, height: height);
+    if (!sign.hasImage) return _NoPhoto(sign, width: width, height: height, color: color);
     final px = decodeWidth == null ? null : (decodeWidth! * MediaQuery.devicePixelRatioOf(context)).round();
     return Image(
       image: ResizeImage.resizeIfNeeded(px, null, sign.imageProvider),
@@ -44,17 +48,18 @@ class SignImage extends StatelessWidget {
 
 /// Recording if there is one, otherwise the text card.
 class _NoPhoto extends StatelessWidget {
-  const _NoPhoto(this.sign, {this.width, this.height});
+  const _NoPhoto(this.sign, {this.width, this.height, this.color});
 
   final Sign sign;
   final double? width;
   final double? height;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    if (sign.mode != SignMode.word) return _TextCard(sign, width: width, height: height);
+    if (sign.mode != SignMode.word) return _TextCard(sign, width: width, height: height, color: color);
     Widget view(SignMotion? motion) {
-      if (motion == null) return _TextCard(sign, width: width, height: height);
+      if (motion == null) return _TextCard(sign, width: width, height: height, color: color);
       return SizedBox(
         width: width,
         height: height,
@@ -63,7 +68,7 @@ class _NoPhoto extends StatelessWidget {
             final w = constraints.maxWidth.isFinite ? constraints.maxWidth : 200.0;
             final card = SignMotionView(
               motion: motion,
-              color: LearnStyle.topic(sign.topicTitle).color,
+              color: color ?? LearnStyle.topic(sign.topicTitle).color,
               // Big pictures play the sign; thumbnails stay still.
               animate: w >= 120,
             );
@@ -85,15 +90,17 @@ class _NoPhoto extends StatelessWidget {
 /// Stand-in for a missing picture: the word on its topic's colour, scaled to
 /// whatever size the picture would have been (a 36 px thumbnail or a full card).
 class _TextCard extends StatelessWidget {
-  const _TextCard(this.sign, {this.width, this.height});
+  const _TextCard(this.sign, {this.width, this.height, this.color});
 
   final Sign sign;
   final double? width;
   final double? height;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final style = sign.mode == SignMode.word ? LearnStyle.topic(sign.topicTitle) : LearnStyle.of(sign.mode);
+    final base = color ?? style.color;
     final text = sign.mode == SignMode.word ? sign.malay : sign.label;
     return SizedBox(
       width: width,
@@ -105,7 +112,7 @@ class _TextCard extends StatelessWidget {
           final card = DecoratedBox(
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [style.color.withValues(alpha: 0.85), style.color],
+                colors: [base.withValues(alpha: 0.85), base],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),

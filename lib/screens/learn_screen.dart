@@ -12,16 +12,20 @@ import '../widgets/sign_image.dart';
 import '../widgets/streak_card.dart';
 import 'bimo_says_screen.dart';
 import 'duel_screen.dart';
+import 'freeze_frame_screen.dart';
 import 'leaderboard_screen.dart';
 import 'lesson_screen.dart';
 import 'memory_match_screen.dart';
+import 'odd_one_out_screen.dart';
 import 'quiz_screen.dart';
 import 'sign_defender_screen.dart';
+import 'sign_builder_screen.dart';
 import 'sign_detail_screen.dart';
 import 'sign_hangman_screen.dart';
 import 'speed_run_screen.dart';
 import 'topics_screen.dart';
 import 'true_false_screen.dart';
+import 'word_search_screen.dart';
 
 /// Learning home: overall progress with a Continue button, a sign of the
 /// day, colourful lesson tiles and the two quiz types.
@@ -50,10 +54,7 @@ class LearnScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     const StreakCard(),
                     const SizedBox(height: 12),
-                    if (data.learned.isNotEmpty) ...[
-                      _ReviewCard(all: all),
-                      const SizedBox(height: 12),
-                    ],
+                    if (data.learned.isNotEmpty) ...[_ReviewCard(all: all), const SizedBox(height: 12)],
                     const _LeaderboardCard(),
                     const SizedBox(height: 16),
                     if (all.isNotEmpty) _SignOfTheDay(sign: _signOfTheDay(all)),
@@ -100,9 +101,52 @@ class LearnScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     const _TrueFalseCard(),
                     const SizedBox(height: 12),
+                    _GameCard(
+                      emoji: '🧩',
+                      title: 'Odd One Out',
+                      subtitle: 'Spot the sign from a different topic',
+                      colors: const [Color(0xFFF59E0B), Color(0xFFF97316)],
+                      best: data.oddOneOutBestScore,
+                      open: () => const OddOneOutScreen(),
+                    ),
+                    const SizedBox(height: 12),
+                    _GameCard(
+                      emoji: '🧱',
+                      title: 'Sign Builder',
+                      subtitle: 'Put the signs in order to make a phrase',
+                      colors: const [Color(0xFF10B981), Color(0xFF0D9488)],
+                      best: data.signBuilderBestScore,
+                      open: () => const SignBuilderScreen(),
+                    ),
+                    const SizedBox(height: 12),
+                    _GameCard(
+                      emoji: '🔍',
+                      title: 'Word Search',
+                      subtitle: 'Watch the sign, find its word in the letters',
+                      colors: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                      best: data.wordSearchBestScore,
+                      open: () => const WordSearchScreen(),
+                    ),
+                    const SizedBox(height: 12),
                     const _DefenderCard(),
                     const SizedBox(height: 12),
-                    const _HangmanCard(),
+                    _GameCard(
+                      emoji: '🎈',
+                      title: 'Sign Hangman',
+                      subtitle: 'Guess the word by fingerspelling letters',
+                      colors: const [Color(0xFF38BDF8), Color(0xFFA78BFA)],
+                      best: data.hangmanBestScore,
+                      open: () => const SignHangmanScreen(),
+                    ),
+                    const SizedBox(height: 12),
+                    _GameCard(
+                      emoji: '📸',
+                      title: 'Freeze Frame',
+                      subtitle: 'A sign flashes — sign it back from memory',
+                      colors: const [Color(0xFF06B6D4), Color(0xFF2563EB)],
+                      best: data.freezeFrameBestScore,
+                      open: () => const FreezeFrameScreen(),
+                    ),
                     const SizedBox(height: 12),
                     const _BimoSaysCard(),
                     const SizedBox(height: 12),
@@ -723,71 +767,6 @@ class _DefenderCard extends StatelessWidget {
   }
 }
 
-/// Opens [SignHangmanScreen].
-class _HangmanCard extends StatelessWidget {
-  const _HangmanCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final best = UserData.instance.hangmanBestScore;
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF38BDF8), Color(0xFFA78BFA)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignHangmanScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('🎈', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Sign Hangman',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Guess the word by fingerspelling letters',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                if (best > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Best $best',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens [TrueFalseScreen].
 class _TrueFalseCard extends StatelessWidget {
   const _TrueFalseCard();
@@ -957,9 +936,8 @@ class _ReviewCard extends StatelessWidget {
           ),
         ),
         child: InkWell(
-          onTap: () => Navigator.of(
-            context,
-          ).push(MaterialPageRoute(builder: (_) => const QuizScreen(type: QuizType.review))),
+          onTap: () =>
+              Navigator.of(context).push(MaterialPageRoute(builder: (_) => const QuizScreen(type: QuizType.review))),
           child: Padding(
             padding: const EdgeInsets.all(16),
             child: Row(
@@ -993,6 +971,79 @@ class _ReviewCard extends StatelessWidget {
                     style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
                   ),
                 ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full-width gradient card that opens a game, with its best score if any.
+class _GameCard extends StatelessWidget {
+  const _GameCard({
+    required this.emoji,
+    required this.title,
+    required this.subtitle,
+    required this.colors,
+    required this.best,
+    required this.open,
+  });
+
+  final String emoji;
+  final String title;
+  final String subtitle;
+  final List<Color> colors;
+
+  /// Best score, or 0 for none yet.
+  final int best;
+  final Widget Function() open;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                Text(emoji, style: const TextStyle(fontSize: 32)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
+                    ],
+                  ),
+                ),
+                if (best > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Best $best',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
               ],
             ),
           ),

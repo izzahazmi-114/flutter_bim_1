@@ -19,8 +19,9 @@ class HandCameraView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (defaultTargetPlatform != TargetPlatform.android) {
-      return const Center(child: Text('Camera recognition is only available on Android for now.'));
+    final platform = defaultTargetPlatform;
+    if (platform != TargetPlatform.android && platform != TargetPlatform.iOS) {
+      return const Center(child: Text('Camera recognition is only available on phones.'));
     }
     final color = this.color ?? Theme.of(context).colorScheme.primary;
     // The preview uses FIT_CENTER with the same aspect ratio as the analysed
@@ -33,12 +34,20 @@ class HandCameraView extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             RepaintBoundary(
-              child: AndroidView(
-                key: ValueKey(frontCamera),
-                viewType: 'bim/camera_view',
-                creationParams: {'front': frontCamera},
-                creationParamsCodec: const StandardMessageCodec(),
-              ),
+              // Native camera: HandCameraView.kt on Android, HandCameraView.swift on iOS.
+              child: platform == TargetPlatform.iOS
+                  ? UiKitView(
+                      key: ValueKey(frontCamera),
+                      viewType: 'bim/camera_view',
+                      creationParams: {'front': frontCamera},
+                      creationParamsCodec: const StandardMessageCodec(),
+                    )
+                  : AndroidView(
+                      key: ValueKey(frontCamera),
+                      viewType: 'bim/camera_view',
+                      creationParams: {'front': frontCamera},
+                      creationParamsCodec: const StandardMessageCodec(),
+                    ),
             ),
             RepaintBoundary(
               child: BlocBuilder<FrameCubit, FrameState>(

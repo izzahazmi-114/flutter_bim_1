@@ -15,5 +15,13 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    // Camera hand tracking, like MainActivity.kt on Android.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BimHandCamera") {
+      // Hand landmarks stream to Dart (lib/services/hand_tracker.dart).
+      FlutterEventChannel(name: "bim/hands", binaryMessenger: registrar.messenger())
+        .setStreamHandler(HandEvents.shared)
+      // Native camera preview shown in Flutter (lib/widgets/hand_camera_view.dart).
+      registrar.register(HandCameraViewFactory(), withId: "bim/camera_view")
+    }
   }
 }

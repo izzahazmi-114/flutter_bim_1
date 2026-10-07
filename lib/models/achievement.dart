@@ -324,6 +324,42 @@ class Achievement {
         targets: const [1, 10, 50],
         value: data.stat('hangmanWords'),
       ),
+      Achievement(
+        id: 'odd_one_out',
+        title: 'Category Spotter',
+        emoji: '🧩',
+        color: const Color(0xFFF59E0B),
+        describe: (n) => 'Spot $n odd ones out',
+        targets: const [10, 50, 200],
+        value: data.stat('oddOneOutCorrect'),
+      ),
+      Achievement(
+        id: 'sign_builder',
+        title: 'Sentence Maker',
+        emoji: '🧱',
+        color: const Color(0xFF10B981),
+        describe: (n) => 'Build $n phrases in Sign Builder',
+        targets: const [5, 25, 100],
+        value: data.stat('signBuilderPhrases'),
+      ),
+      Achievement(
+        id: 'word_search',
+        title: 'Word Hunter',
+        emoji: '🔍',
+        color: const Color(0xFF6366F1),
+        describe: (n) => 'Find $n words in Word Search',
+        targets: const [5, 25, 100],
+        value: data.stat('wordSearchWords'),
+      ),
+      Achievement(
+        id: 'freeze_frame',
+        title: 'Quick Snap',
+        emoji: '📸',
+        color: const Color(0xFF06B6D4),
+        describe: (n) => 'Sign $n flashed signs in Freeze Frame',
+        targets: const [10, 50, 200],
+        value: data.stat('freezeFrameSigns'),
+      ),
 
       // ---- Friends
       Achievement(

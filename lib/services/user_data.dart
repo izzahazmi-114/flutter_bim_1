@@ -398,6 +398,90 @@ class UserData extends ChangeNotifier {
     return best;
   }
 
+  // ---- Odd One Out -----------------------------------------------------------
+  /// 2 XP per right answer.
+  static int oddOneOutXp(int correct) => 2 * correct;
+
+  int get oddOneOutBestScore => _bestScores['oddoneout:score'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new best score.
+  bool recordOddOneOut({required int score, required int correct}) {
+    recordActivity();
+    _addXp(oddOneOutXp(correct), save: false);
+    _bumpStat('oddOneOutGames', save: false);
+    _stats['oddOneOutCorrect'] = stat('oddOneOutCorrect') + correct;
+    final best = score > oddOneOutBestScore;
+    if (best) {
+      _bestScores['oddoneout:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Sign Builder ----------------------------------------------------------
+  /// 3 XP per phrase built.
+  static int signBuilderXp(int correct) => 3 * correct;
+
+  int get signBuilderBestScore => _bestScores['signbuilder:score'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new best score.
+  bool recordSignBuilder({required int score, required int correct}) {
+    recordActivity();
+    _addXp(signBuilderXp(correct), save: false);
+    _bumpStat('signBuilderGames', save: false);
+    _stats['signBuilderPhrases'] = stat('signBuilderPhrases') + correct;
+    final best = score > signBuilderBestScore;
+    if (best) {
+      _bestScores['signbuilder:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Word Search -----------------------------------------------------------
+  /// 2 XP per word found, plus 5 for finishing the puzzle.
+  static int wordSearchXp(int found, {required bool finished}) => 2 * found + (finished ? 5 : 0);
+
+  int get wordSearchBestScore => _bestScores['wordsearch:score'] ?? 0;
+
+  /// Saves a puzzle (finished or left early) and returns true if it is a new best score.
+  bool recordWordSearch({required int score, required int found, required bool finished}) {
+    recordActivity();
+    _addXp(wordSearchXp(found, finished: finished), save: false);
+    _bumpStat('wordSearchGames', save: false);
+    _stats['wordSearchWords'] = stat('wordSearchWords') + found;
+    final best = score > wordSearchBestScore;
+    if (best) {
+      _bestScores['wordsearch:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Freeze Frame ----------------------------------------------------------
+  /// 2 XP per sign signed back.
+  static int freezeFrameXp(int signed) => 2 * signed;
+
+  int get freezeFrameBestScore => _bestScores['freezeframe:score'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new best score.
+  bool recordFreezeFrame({required int score, required int signed}) {
+    recordActivity();
+    _addXp(freezeFrameXp(signed), save: false);
+    _bumpStat('freezeFrameGames', save: false);
+    _stats['freezeFrameSigns'] = stat('freezeFrameSigns') + signed;
+    final best = score > freezeFrameBestScore;
+    if (best) {
+      _bestScores['freezeframe:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
   // ---- Friend Duel -----------------------------------------------------------
   /// 5 for finishing, plus 1 per right answer.
   static int duelXp(int correct) => 5 + correct;

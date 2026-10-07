@@ -85,7 +85,8 @@ class HandFrame {
 }
 
 /// Stream of hand landmarks from the native camera view
-/// (android/app/src/main/kotlin/com/bimapp/msl/HandCameraView.kt).
+/// (android/app/src/main/kotlin/com/bimapp/msl/HandCameraView.kt and
+/// ios/Runner/HandCameraView.swift).
 class HandTracker {
   static const _channel = EventChannel('bim/hands');
 
