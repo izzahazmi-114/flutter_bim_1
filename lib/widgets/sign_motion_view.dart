@@ -24,6 +24,11 @@ class _SignMotionViewState extends State<SignMotionView> with SingleTickerProvid
   late final _controller = AnimationController(vsync: this, duration: widget.motion.duration + _hold);
   late final _bounds = _figureBounds(widget.motion);
 
+  /// The hand seen for more of the sign is the main one (drawn white).
+  late final _rightIsMain =
+      widget.motion.frames.where((f) => f.right != null).length >
+      widget.motion.frames.where((f) => f.left != null).length;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -56,16 +61,15 @@ class _SignMotionViewState extends State<SignMotionView> with SingleTickerProvid
         child: AnimatedBuilder(
           animation: _controller,
           builder: (context, _) {
-            MotionPose pose;
-            if (_controller.isAnimating) {
-              final total = _controller.duration!.inMilliseconds;
-              final ms = _controller.value * total;
-              final i = (ms * motion.fps / 1000).floor();
-              pose = motion.frames[math.min(i, motion.frames.length - 1)];
-            } else {
-              pose = motion.keyFrame;
-            }
-            return CustomPaint(painter: _FigurePainter(pose, _bounds), size: Size.infinite);
+            // Blended between recorded frames, so it moves smoothly at the
+            // screen's frame rate rather than stepping at the recording's.
+            final pose = _controller.isAnimating
+                ? motion.poseAt(_controller.value * _controller.duration!.inMicroseconds / 1e6)
+                : motion.keyFrame;
+            return CustomPaint(
+              painter: _FigurePainter(pose, _bounds, rightIsMain: _rightIsMain),
+              size: Size.infinite,
+            );
           },
         ),
       ),
@@ -101,10 +105,19 @@ Rect _figureBounds(SignMotion m) {
 }
 
 class _FigurePainter extends CustomPainter {
-  _FigurePainter(this.pose, this.bounds);
+  _FigurePainter(this.pose, this.bounds, {required this.rightIsMain});
+
+  /// Dark outline around the arms.
+  static const _outline = Color(0xFF0F172A);
+
+  /// The helper hand's colour, so two hands touching stay apart.
+  static const _helperHand = Color(0xFFFFE7A8);
 
   final MotionPose pose;
   final Rect bounds;
+
+  /// Which hand is drawn white; the other is cream.
+  final bool rightIsMain;
 
   static const _fingers = [
     [0, 1, 2, 3, 4],
@@ -116,6 +129,8 @@ class _FigurePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // Arms can reach past the card's edge; keep them on the card.
+    canvas.clipRect(Offset.zero & size);
     // Fit the figure's area with some margin, keeping proportions.
     final pad = bounds.inflate(bounds.shortestSide * 0.12);
     final scale = math.min(size.width / pad.width, size.height / pad.height);
@@ -125,13 +140,17 @@ class _FigurePainter extends CustomPainter {
     canvas.translate(-pad.center.dx, -pad.center.dy);
 
     final unit = 1 / scale; // one logical pixel in figure units
-    final body = Paint()
-      ..color = Colors.white.withValues(alpha: 0.45)
+    // Arms are white with a dark outline, so they stand out on any topic
+    // colour and when they cross the face or body.
+    final outlineWidth = 2.6 * unit;
+    Paint line(Color color, double width) => Paint()
+      ..color = color
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
-      ..strokeWidth = math.max(0.09, 3 * unit);
+      ..strokeWidth = width;
     final b = pose.body;
+    final armWidth = math.max(0.09, 3.5 * unit);
 
     // Shirt: shoulders down past the bottom of the card.
     final ls = b[_lShoulder], rs = b[_rShoulder];
@@ -143,57 +162,55 @@ class _FigurePainter extends CustomPainter {
         ..lineTo(ls.dx + 0.08, drop)
         ..lineTo(rs.dx - 0.08, drop)
         ..close(),
-      Paint()..color = Colors.white.withValues(alpha: 0.18),
+      Paint()..color = Colors.white.withValues(alpha: 0.2),
     );
 
-    // Neck and head.
+    // Neck, shoulders and head: soft, so the hands are what you look at.
     final (headCentre, r) = _head(pose);
     final neck = Offset((ls.dx + rs.dx) / 2, (ls.dy + rs.dy) / 2);
-    canvas.drawLine(neck, headCentre + Offset(0, r * 0.8), body);
-    canvas.drawCircle(headCentre, r, Paint()..color = Colors.white.withValues(alpha: 0.35));
-    canvas.drawLine(rs, ls, body);
+    final soft = line(Colors.white.withValues(alpha: 0.6), armWidth);
+    canvas.drawLine(neck, headCentre + Offset(0, r * 0.8), soft);
+    canvas.drawLine(rs, ls, soft);
+    canvas.drawCircle(headCentre, r, Paint()..color = Colors.white.withValues(alpha: 0.4));
+    canvas.drawCircle(headCentre, r, line(_outline.withValues(alpha: 0.25), 1.5 * unit));
 
-    // Arms reach to the drawn hand when there is one.
-    void arm(int shoulder, int elbow, int wrist, List<Offset>? hand) {
+    // Arms reach to the drawn hand when there is one: outlines first, then white.
+    Path arm(int shoulder, int elbow, int wrist, List<Offset>? hand) {
       final end = hand?.first ?? b[wrist];
-      canvas.drawPath(
-        Path()
-          ..moveTo(b[shoulder].dx, b[shoulder].dy)
-          ..lineTo(b[elbow].dx, b[elbow].dy)
-          ..lineTo(end.dx, end.dy),
-        body,
-      );
+      return Path()
+        ..moveTo(b[shoulder].dx, b[shoulder].dy)
+        ..lineTo(b[elbow].dx, b[elbow].dy)
+        ..lineTo(end.dx, end.dy);
     }
 
-    arm(_lShoulder, _lElbow, _lWrist, pose.left);
-    arm(_rShoulder, _rElbow, _rWrist, pose.right);
+    final arms = [arm(_lShoulder, _lElbow, _lWrist, pose.left), arm(_rShoulder, _rElbow, _rWrist, pose.right)];
+    for (final a in arms) {
+      canvas.drawPath(a, line(_outline.withValues(alpha: 0.45), armWidth + outlineWidth));
+    }
+    for (final a in arms) {
+      canvas.drawPath(a, line(Colors.white.withValues(alpha: 0.9), armWidth));
+    }
 
-    // Hands on top, solid white so the handshape is easy to read.
-    final bone = Paint()
-      ..color = Colors.white
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final hand in [pose.left, pose.right]) {
+    // Hands on top at their real size, with thin fingers and no outline; the
+    // helper hand is cream, so two hands touching don't merge.
+    for (final (hand, colour) in [
+      (pose.left, rightIsMain ? _helperHand : Colors.white),
+      (pose.right, rightIsMain ? Colors.white : _helperHand),
+    ]) {
       if (hand == null) continue;
       final size = (hand[0] - hand[9]).distance;
-      bone.strokeWidth = math.max(size * 0.13, 2 * unit);
-      // Palm.
-      canvas.drawPath(
-        Path()..addPolygon([hand[0], hand[1], hand[5], hand[9], hand[13], hand[17]], true),
-        Paint()..color = Colors.white,
-      );
+      final boneWidth = math.max(size * 0.13, 2 * unit);
+      final bone = line(colour, boneWidth);
+
+      final palm = Path()..addPolygon([hand[0], hand[1], hand[5], hand[9], hand[13], hand[17]], true);
+      canvas.drawPath(palm, Paint()..color = colour);
       for (final f in _fingers) {
-        final path = Path()..moveTo(hand[f.first].dx, hand[f.first].dy);
-        for (final i in f.skip(1)) {
-          path.lineTo(hand[i].dx, hand[i].dy);
-        }
-        canvas.drawPath(path, bone);
+        canvas.drawPath(Path()..addPolygon([for (final i in f) hand[i]], false), bone);
       }
     }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_FigurePainter old) => old.pose != pose;
+  bool shouldRepaint(_FigurePainter old) => old.pose != pose || old.rightIsMain != rightIsMain;
 }

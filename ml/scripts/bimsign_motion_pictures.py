@@ -25,8 +25,13 @@ OUT = ROOT / "assets" / "signs" / "motion"
 # Pose landmarks kept for the figure (MediaPipe numbering).
 BODY = [0, 2, 5, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]  # nose, eyes, ears, mouth, shoulders, elbows, wrists
 L_SHOULDER, R_SHOULDER = 11, 12
-STEP = 2            # 30 fps video -> 15 fps animation
-MAX_FRAMES = 48
+# Every frame of the 30 fps recording: halving to 15 fps made the figure miss
+# quick finger changes and land on frames where a hand was lost
+# (ml/scripts/check_motion_fidelity.py measures this).
+STEP = 1
+# Longest clip usable() accepts, so no sign is squeezed into fewer frames
+# (that made long signs play faster than they were signed).
+MAX_FRAMES = 160
 CANDIDATES = 60     # clips per word compared to find the most typical one
 
 
@@ -101,7 +106,7 @@ def export(pose, hands):
         return [int(round(v * 100)) for v in a.reshape(-1)]
 
     return {
-        "fps": 15,
+        "fps": 30 // STEP,
         # Per frame: 13 body points as x, y (x right, y down, shoulder width = 100).
         "body": [ints(body[t]) for t in keep],
         # Per frame: 21 hand points as x, y, or null when that hand isn't visible.
