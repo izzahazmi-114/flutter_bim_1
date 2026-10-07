@@ -90,7 +90,7 @@ class _BoardState extends State<_Board> with AutomaticKeepAliveClientMixin {
         if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator());
         if (snap.hasError) {
           return _Message(
-            mood: MascotMood.sad,
+            mood: MascotMood.oops,
             text: "Couldn't load the leaderboard.\nCheck your internet connection.",
             action: FilledButton(onPressed: _refresh, child: const Text('Try again')),
           );

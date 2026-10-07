@@ -9,8 +9,8 @@ import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import '../theme/learn_style.dart';
 import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
-import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -125,79 +125,80 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
   }
 
   Widget _intro(BuildContext context) {
-    final theme = Theme.of(context);
-    final best = UserData.instance.oddOneOutBestScore;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_amber, _orange]),
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
+        GameHero(
+          colors: const [_amber, _orange],
+          title: 'Odd One Out',
+          tagline: 'Three belong together — spot the one that doesn\'t!',
+          art: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Mascot(size: 96, mood: MascotMood.happy),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final (emoji, odd) in [('👨‍👩‍👧', false), ('👵', false), ('🚌', true), ('👦', false)])
-                    Container(
-                      width: 52,
-                      height: 52,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(14),
-                        border: odd ? Border.all(color: Colors.white, width: 3) : null,
-                        boxShadow: odd ? [BoxShadow(color: Colors.white.withValues(alpha: 0.8), blurRadius: 12)] : null,
+              for (final (i, (emoji, odd)) in const [
+                ('👩', false),
+                ('👵', false),
+                ('🚌', true),
+                ('👦', false),
+              ].indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: GameFloat(
+                    phase: i * 1.4,
+                    tilt: (i - 1.5) * 0.07,
+                    child: GameArtCard(
+                      width: 60,
+                      height: 76,
+                      color: odd ? const Color(0xFFFEF3C7) : Colors.white,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(emoji, style: const TextStyle(fontSize: 30)),
+                          if (odd)
+                            const Text(
+                              'odd!',
+                              style: TextStyle(color: _orange, fontSize: 11, fontWeight: FontWeight.w900),
+                            ),
+                        ],
                       ),
-                      child: Text(emoji, style: const TextStyle(fontSize: 26)),
                     ),
-                ],
-              ),
+                  ),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('👀', 'Four signs: three are from the same topic'),
-          ('👆', 'Tap the one that doesn\'t belong'),
-          ('⚡', 'Answer within ${OddOneOutGame.fastSeconds.round()} seconds for bonus points'),
-          ('💡', 'After each round, see what every sign means'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          child: SwitchListTile(
-            value: _expert,
-            onChanged: (v) => setState(() => _expert = v),
-            title: const Text('Expert: signs only'),
-            subtitle: const Text('No words on the cards — double points'),
-          ),
+        const SizedBox(height: 14),
+        const GameHowTo(
+          color: _orange,
+          steps: [('👀', 'Three signs share a topic'), ('👆', 'Tap the odd one'), ('⚡', 'Answer fast for a bonus')],
         ),
-        if (best > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '🏆 Best score: $best',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: GameOptionTile(
+                emoji: '💬',
+                label: 'Normal',
+                detail: 'Signs and words',
+                colors: const [_amber, _orange],
+                selected: !_expert,
+                onTap: () => setState(() => _expert = false),
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GameOptionTile(
+                emoji: '🧠',
+                label: 'Expert',
+                detail: 'Signs only · ×2 points',
+                colors: const [_amber, _orange],
+                selected: _expert,
+                onTap: () => setState(() => _expert = true),
+              ),
+            ),
+          ],
+        ),
+        GameBest(UserData.instance.oddOneOutBestScore),
         const SizedBox(height: 16),
         GlowButton(
           colors: const [_amber, _orange],
@@ -219,24 +220,21 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
         children: [
           Row(
             children: [
-              Text(
-                'Round ${game.index + 1} / ${game.rounds.length}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(width: 12),
+              HudPill.text('${game.index + 1} / ${game.rounds.length}', color: _orange),
+              const SizedBox(width: 10),
               Expanded(
                 child: ClipRRect(
-                  borderRadius: BorderRadius.circular(4),
+                  borderRadius: BorderRadius.circular(6),
                   child: LinearProgressIndicator(
                     value: game.results.length / game.rounds.length,
-                    minHeight: 6,
+                    minHeight: 8,
                     color: _orange,
-                    backgroundColor: _orange.withValues(alpha: 0.2),
+                    backgroundColor: _orange.withValues(alpha: 0.18),
                   ),
                 ),
               ),
-              const SizedBox(width: 12),
-              Text('⭐ ${game.score}', style: const TextStyle(fontWeight: FontWeight.w800)),
+              const SizedBox(width: 10),
+              HudPill.text('⭐ ${game.score}', color: _orange),
             ],
           ),
           const SizedBox(height: 10),
@@ -319,43 +317,25 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_amber, _orange],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+            GameResultHeader(
+              colors: const [_amber, _orange],
+              headline: game.correctCount == total
+                  ? 'Perfect! You know your topics 🎉'
+                  : good
+                  ? 'Hebat! Sharp eyes!'
+                  : 'Nice try — keep practising!',
+              score: game.score,
+              happy: game.correctCount >= total / 2,
+              celebrate: good,
+              stats: [
+                GameStat(emoji: '✅', value: '${game.correctCount}/$total', label: 'right'),
+                GameStat(emoji: '🎯', value: '${(game.correctCount * 100 / total).round()}%', label: 'accuracy'),
+                GameStat(
+                  emoji: game.expert ? '🧠' : '💬',
+                  value: game.expert ? '×2' : '×1',
+                  label: game.expert ? 'expert' : 'normal',
                 ),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                children: [
-                  Mascot(
-                    size: 110,
-                    mood: game.correctCount < total / 2 ? MascotMood.sad : MascotMood.happy,
-                    celebrateOnStart: good,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    game.correctCount == total
-                        ? 'Perfect! You know your topics 🎉'
-                        : good
-                        ? 'Hebat! Sharp eyes!'
-                        : 'Nice try — keep practising!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    '${game.score}',
-                    style: const TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'points · ${game.correctCount} of $total right${game.expert ? ' · Expert' : ''}',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
-                  ),
-                ],
-              ),
+              ],
             ),
             XpChip(UserData.oddOneOutXp(game.correctCount)),
             if (_newBest)

@@ -309,7 +309,7 @@ class _SignDefenderScreenState extends State<SignDefenderScreen> with SingleTick
                 children: [
                   Mascot(
                     size: 110,
-                    mood: game.blasted == 0 ? MascotMood.sad : MascotMood.happy,
+                    mood: game.blasted == 0 ? MascotMood.oops : MascotMood.happy,
                     celebrateOnStart: good,
                   ),
                   const SizedBox(height: 6),

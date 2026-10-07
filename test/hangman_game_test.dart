@@ -145,7 +145,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 100));
       }
       expect(find.text('🎈 Sign Hangman'), findsOneWidget);
-      expect(find.textContaining('pops one of Bimo'), findsOneWidget);
+      expect(find.textContaining('pop a balloon'), findsOneWidget);
       expect(find.text('Start'), findsOneWidget);
     });
   });

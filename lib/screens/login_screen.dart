@@ -92,7 +92,7 @@ class _LoginScreenState extends State<LoginScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Center(child: Mascot(mood: _error == null ? MascotMood.happy : MascotMood.sad, size: 110)),
+            Center(child: Mascot(mood: _error == null ? MascotMood.happy : MascotMood.oops, size: 110)),
             const SizedBox(height: 12),
             Text(
               _creating ? 'Save your progress' : 'Welcome back!',

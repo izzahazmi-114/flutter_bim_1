@@ -9,8 +9,8 @@ import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import '../services/word_search_game.dart';
 import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
-import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -168,72 +168,60 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
   }
 
   Widget _intro(BuildContext context) {
-    final theme = Theme.of(context);
-    final best = UserData.instance.wordSearchBestScore;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.symmetric(vertical: 18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_indigo, _violet]),
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
-            children: [
-              const Mascot(size: 90, mood: MascotMood.happy),
-              const SizedBox(height: 10),
-              // A tiny grid with MAKAN highlighted.
-              for (final row in const ['QMAKANT', 'BRTXEUL'])
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+        GameHero(
+          colors: const [_indigo, _violet],
+          title: 'Word Search',
+          tagline: 'Watch the sign, then find its Malay word in the letters',
+          art: SizedBox(
+            height: 100,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                // A tiny grid with MAKAN highlighted.
+                Column(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    for (var i = 0; i < row.length; i++)
-                      Container(
-                        width: 30,
-                        height: 30,
-                        margin: const EdgeInsets.all(1.5),
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: row.startsWith('Q') && i >= 1 && i <= 5 ? const Color(0xFFFACC15) : Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          row[i],
-                          style: const TextStyle(fontWeight: FontWeight.w900, color: _indigo),
-                        ),
+                    for (final row in const ['QMAKANT', 'BRTXEUL'])
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          for (var i = 0; i < row.length; i++)
+                            Container(
+                              width: 30,
+                              height: 30,
+                              margin: const EdgeInsets.all(1.5),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: row.startsWith('Q') && i >= 1 && i <= 5 ? const Color(0xFFFACC15) : Colors.white,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                row[i],
+                                style: const TextStyle(fontWeight: FontWeight.w900, color: _indigo),
+                              ),
+                            ),
+                        ],
                       ),
                   ],
                 ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('🎬', 'Each clue is a sign: watch it and work out the word'),
-          ('🔍', 'Find the Malay word hidden in the letters'),
-          ('👆', 'Drag from the first letter to the last — or tap both'),
-          ('💡', 'Stuck? A hint shows the meaning (−${WordSearchGame.hintCost} points)'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
+                const Positioned(
+                  right: 18,
+                  top: 0,
+                  child: GameFloat(amplitude: 8, tilt: 0.3, child: Text('🔍', style: TextStyle(fontSize: 46))),
+                ),
               ],
             ),
           ),
-        if (best > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '🏆 Best score: $best',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
+        ),
+        const SizedBox(height: 14),
+        const GameHowTo(
+          color: _indigo,
+          steps: [('🎬', 'Watch the sign'), ('👆', 'Drag across the word'), ('💡', 'Hint shows the meaning')],
+        ),
+        GameBest(UserData.instance.wordSearchBestScore),
         const SizedBox(height: 16),
         GlowButton(
           colors: const [_indigo, _violet],
@@ -258,20 +246,11 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
         children: [
           Row(
             children: [
-              Text(
-                'Found ${game.found.length} / ${game.placements.length}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+              HudPill.text('Found ${game.found.length}/${game.placements.length}', color: _indigo),
               const Spacer(),
-              Text(
-                '⏱ ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(width: 14),
-              Text(
-                '⭐ ${game.score(seconds: seconds)}',
-                style: const TextStyle(fontWeight: FontWeight.w800),
-              ),
+              HudPill.text('⏱ ${_clockText(seconds)}', color: _indigo),
+              const SizedBox(width: 8),
+              HudPill.text('⭐ ${game.score(seconds: seconds)}', color: _indigo),
             ],
           ),
           const SizedBox(height: 8),
@@ -368,23 +347,34 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
                 return Center(
                   child: SizedBox.square(
                     dimension: side,
-                    child: GestureDetector(
-                      key: const ValueKey('word-search-grid'),
-                      onPanStart: (d) => setState(() => _anchor = _end = _cellAt(d.localPosition, cellSize)),
-                      onPanUpdate: (d) => setState(() => _end = _cellAt(d.localPosition, cellSize)),
-                      onPanEnd: (_) {
-                        final (a, b) = (_anchor, _end);
-                        setState(() => _anchor = _end = null);
-                        if (a != null && b != null && a != b) _select(a, b);
-                      },
-                      onTapUp: (d) => _onTap(_cellAt(d.localPosition, cellSize)),
-                      child: CustomPaint(
-                        painter: _GridPainter(
-                          game: game,
-                          selection: selection,
-                          cellSize: cellSize,
-                          letterColor: theme.colorScheme.onSurface,
-                          lineColor: theme.colorScheme.outlineVariant,
+                    // A rounded board under the letters.
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: theme.colorScheme.surface,
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: theme.colorScheme.outlineVariant),
+                        boxShadow: [
+                          BoxShadow(color: _indigo.withValues(alpha: 0.12), blurRadius: 14, offset: const Offset(0, 6)),
+                        ],
+                      ),
+                      child: GestureDetector(
+                        key: const ValueKey('word-search-grid'),
+                        onPanStart: (d) => setState(() => _anchor = _end = _cellAt(d.localPosition, cellSize)),
+                        onPanUpdate: (d) => setState(() => _end = _cellAt(d.localPosition, cellSize)),
+                        onPanEnd: (_) {
+                          final (a, b) = (_anchor, _end);
+                          setState(() => _anchor = _end = null);
+                          if (a != null && b != null && a != b) _select(a, b);
+                        },
+                        onTapUp: (d) => _onTap(_cellAt(d.localPosition, cellSize)),
+                        child: CustomPaint(
+                          painter: _GridPainter(
+                            game: game,
+                            selection: selection,
+                            cellSize: cellSize,
+                            letterColor: theme.colorScheme.onSurface,
+                            lineColor: theme.colorScheme.outlineVariant,
+                          ),
                         ),
                       ),
                     ),
@@ -407,36 +397,17 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_indigo, _violet],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                children: [
-                  Mascot(size: 110, mood: all ? MascotMood.happy : MascotMood.sad, celebrateOnStart: all),
-                  const SizedBox(height: 6),
-                  Text(
-                    all ? 'Hebat! All words found 🎉' : 'Here are the words you missed',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    '${game.score(seconds: seconds)}',
-                    style: const TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'points · ${game.found.length} of ${game.placements.length} words'
-                    ' · ${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
-                  ),
-                ],
-              ),
+            GameResultHeader(
+              colors: const [_indigo, _violet],
+              headline: all ? 'Hebat! All words found 🎉' : 'Here are the words you missed',
+              score: game.score(seconds: seconds),
+              happy: all,
+              celebrate: all,
+              stats: [
+                GameStat(emoji: '🔍', value: '${game.found.length}/${game.placements.length}', label: 'found'),
+                GameStat(emoji: '⏱', value: _clockText(seconds), label: 'time'),
+                GameStat(emoji: '💡', value: '${game.hinted.length}', label: 'hints'),
+              ],
             ),
             XpChip(UserData.wordSearchXp(game.found.length, finished: all)),
             if (_newBest)
@@ -486,6 +457,9 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
       ],
     );
   }
+
+  /// "1:05".
+  static String _clockText(int seconds) => '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
 }
 
 /// Letters, capsules over found words, and the current selection.

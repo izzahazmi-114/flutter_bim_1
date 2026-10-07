@@ -559,7 +559,7 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
             controller: _bimo,
             mood: switch (_verdict) {
               _Verdict.correct => MascotMood.happy,
-              _Verdict.wrong => MascotMood.sad,
+              _Verdict.wrong => MascotMood.oops,
               _ => MascotMood.idle,
             },
           ),
@@ -701,7 +701,7 @@ class _SpeedRunScreenState extends State<SpeedRunScreen> {
                 children: [
                   Mascot(
                     size: 110,
-                    mood: good ? MascotMood.happy : (_wordsRead == 0 ? MascotMood.sad : MascotMood.idle),
+                    mood: good ? MascotMood.proud : (_wordsRead == 0 ? MascotMood.oops : MascotMood.idle),
                     celebrateOnStart: good,
                   ),
                   const SizedBox(height: 4),

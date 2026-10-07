@@ -10,8 +10,8 @@ import '../services/sign_builder_game.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
-import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -127,80 +127,83 @@ class _SignBuilderScreenState extends State<SignBuilderScreen> {
   }
 
   Widget _intro(BuildContext context) {
-    final theme = Theme.of(context);
-    final best = UserData.instance.signBuilderBestScore;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(colors: [_green, _teal]),
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Column(
+        GameHero(
+          colors: const [_green, _teal],
+          title: 'Sign Builder',
+          tagline: 'Put the signs in order to say "I eat rice"',
+          art: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              const Mascot(size: 90, mood: MascotMood.happy),
-              const SizedBox(height: 10),
-              const Text(
-                '"I eat rice"',
-                style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (final (i, word) in const ['SAYA', 'MAKAN', 'NASI'].indexed)
-                    Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                      child: Text(
-                        '${i + 1}  $word',
-                        style: const TextStyle(color: _teal, fontWeight: FontWeight.w900),
+              for (final (i, word) in const ['SAYA', 'MAKAN', 'NASI'].indexed)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 5),
+                  child: GameFloat(
+                    phase: i * 1.6,
+                    tilt: (i - 1) * 0.1,
+                    child: GameArtCard(
+                      width: 78,
+                      height: 86,
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: 28,
+                            height: 28,
+                            alignment: Alignment.center,
+                            decoration: const BoxDecoration(color: _teal, shape: BoxShape.circle),
+                            child: Text(
+                              '${i + 1}',
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            word,
+                            style: const TextStyle(color: _teal, fontWeight: FontWeight.w900, fontSize: 14),
+                          ),
+                        ],
                       ),
                     ),
-                ],
-              ),
+                  ),
+                ),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('💬', 'Read what the phrase means'),
-          ('👆', 'Tap the signs in the right order'),
-          ('✅', 'Check — you have ${SignBuilderGame.triesPerRound} tries per phrase'),
-          ('🎬', 'Then watch the whole phrase signed'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
-        Card(
-          margin: EdgeInsets.zero,
-          child: SwitchListTile(
-            value: _expert,
-            onChanged: (v) => setState(() => _expert = v),
-            title: const Text('Expert: signs only'),
-            subtitle: const Text('No words on the tiles'),
-          ),
+        const SizedBox(height: 14),
+        const GameHowTo(
+          color: _teal,
+          steps: [('💬', 'Read the phrase'), ('👆', 'Tap signs in order'), ('🎬', 'Watch it signed')],
         ),
-        if (best > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '🏆 Best score: $best',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(
+              child: GameOptionTile(
+                emoji: '💬',
+                label: 'Normal',
+                detail: 'Signs and words',
+                colors: const [_green, _teal],
+                selected: !_expert,
+                onTap: () => setState(() => _expert = false),
+              ),
             ),
-          ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: GameOptionTile(
+                emoji: '🧠',
+                label: 'Expert',
+                detail: 'Signs only',
+                colors: const [_green, _teal],
+                selected: _expert,
+                onTap: () => setState(() => _expert = true),
+              ),
+            ),
+          ],
+        ),
+        GameBest(UserData.instance.signBuilderBestScore),
         const SizedBox(height: 16),
         GlowButton(
           colors: const [_green, _teal],
@@ -223,22 +226,11 @@ class _SignBuilderScreenState extends State<SignBuilderScreen> {
       children: [
         Row(
           children: [
-            Text(
-              'Phrase ${game.index + 1} / ${game.rounds.length}',
-              style: const TextStyle(fontWeight: FontWeight.w800),
-            ),
+            HudPill.text('Phrase ${game.index + 1}/${game.rounds.length}', color: _teal),
             const Spacer(),
-            for (var i = 0; i < SignBuilderGame.triesPerRound; i++)
-              Padding(
-                padding: const EdgeInsets.only(left: 2),
-                child: Icon(
-                  Icons.favorite_rounded,
-                  size: 18,
-                  color: i < game.triesLeft ? _wrong : theme.colorScheme.outlineVariant,
-                ),
-              ),
-            const SizedBox(width: 12),
-            Text('⭐ ${game.score}', style: const TextStyle(fontWeight: FontWeight.w800)),
+            HudLives(left: game.triesLeft, total: SignBuilderGame.triesPerRound),
+            const SizedBox(width: 8),
+            HudPill.text('⭐ ${game.score}', color: _teal),
           ],
         ),
         const SizedBox(height: 12),
@@ -371,43 +363,21 @@ class _SignBuilderScreenState extends State<SignBuilderScreen> {
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_green, _teal],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                children: [
-                  Mascot(
-                    size: 110,
-                    mood: game.correctCount < total / 2 ? MascotMood.sad : MascotMood.happy,
-                    celebrateOnStart: good,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    game.correctCount == total
-                        ? 'Perfect! Every phrase built 🎉'
-                        : good
-                        ? 'Hebat! You\'re signing sentences!'
-                        : 'Nice try — keep practising!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    '${game.score}',
-                    style: const TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'points · ${game.correctCount} of $total phrases',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
-                  ),
-                ],
-              ),
+            GameResultHeader(
+              colors: const [_green, _teal],
+              headline: game.correctCount == total
+                  ? 'Perfect! Every phrase built 🎉'
+                  : good
+                  ? 'Hebat! You\'re signing sentences!'
+                  : 'Nice try — keep practising!',
+              score: game.score,
+              happy: game.correctCount >= total / 2,
+              celebrate: good,
+              stats: [
+                GameStat(emoji: '🧱', value: '${game.correctCount}/$total', label: 'phrases'),
+                GameStat(emoji: '🎯', value: '${(game.correctCount * 100 / total).round()}%', label: 'built'),
+                GameStat(emoji: '🏆', value: '${UserData.instance.signBuilderBestScore}', label: 'best'),
+              ],
             ),
             XpChip(UserData.signBuilderXp(game.correctCount)),
             if (_newBest)

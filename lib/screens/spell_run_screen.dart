@@ -321,7 +321,7 @@ class _SpellRunScreenState extends State<SpellRunScreen> {
         Center(
           child: Mascot(
             size: 150,
-            mood: good ? MascotMood.happy : (_wordsSpelled == 0 ? MascotMood.sad : MascotMood.idle),
+            mood: good ? MascotMood.proud : (_wordsSpelled == 0 ? MascotMood.oops : MascotMood.idle),
             celebrateOnStart: good,
           ),
         ),

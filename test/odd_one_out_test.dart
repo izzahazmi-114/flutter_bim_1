@@ -171,7 +171,7 @@ void main() {
       await settle(tester);
 
       for (var r = 1; r <= OddOneOutGame.roundCount; r++) {
-        expect(find.text('Round $r / ${OddOneOutGame.roundCount}'), findsOneWidget);
+        expect(find.text('$r / ${OddOneOutGame.roundCount}'), findsOneWidget);
         await tester.tap(find.byType(InkWell).first);
         await settle(tester);
         expect(find.textContaining('the others are'), findsOneWidget);

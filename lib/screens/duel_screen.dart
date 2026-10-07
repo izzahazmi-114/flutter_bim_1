@@ -336,7 +336,7 @@ class _Hero extends StatelessWidget {
               Expanded(
                 child: account.signedIn
                     ? DuelSide(name: account.name, avatarUrl: account.avatarUrl, isMe: true, status: 'Ready!')
-                    : const Mascot(size: 90, mood: MascotMood.happy),
+                    : const Mascot(size: 90, mood: MascotMood.wink),
               ),
               const VsBadge(),
               const Expanded(

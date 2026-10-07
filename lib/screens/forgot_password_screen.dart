@@ -75,7 +75,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
         child: ListView(
           padding: const EdgeInsets.all(24),
           children: [
-            Center(child: Mascot(mood: _error == null ? MascotMood.happy : MascotMood.sad, size: 100)),
+            Center(child: Mascot(mood: _error == null ? MascotMood.happy : MascotMood.oops, size: 100)),
             const SizedBox(height: 12),
             Text(
               _codeSent ? 'Check your email' : 'No problem!',

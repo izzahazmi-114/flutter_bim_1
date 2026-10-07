@@ -154,7 +154,7 @@ void main() {
       final grid = find.byKey(const ValueKey('word-search-grid'));
 
       for (final (i, p) in puzzle.placements.indexed) {
-        expect(find.text('Found $i / ${puzzle.placements.length}'), findsOneWidget);
+        expect(find.text('Found $i/${puzzle.placements.length}'), findsOneWidget);
         // The clue panel can change height, so measure the grid each time.
         await tester.ensureVisible(grid);
         await tester.pump();

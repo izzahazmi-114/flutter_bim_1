@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Sang Kancil, the clever mousedeer from Malay folklore: host of the puzzle
+  games (Odd One Out, Word Search, Hangman, Sign Builder) and giver of hints.
+  A chibi mousedeer: big head, big ears, slim legs, and the kancil's real
+  white throat stripes. Knowing half-smile by default.
+  Same canvas, style and hidden expressions as bimo.svg, for the Rive editor.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480">
+  <g id="kancil">
+    <ellipse id="shadow" cx="200" cy="452" rx="92" ry="12" fill="#0F172A" opacity="0.12"/>
+
+    <!-- Back legs, a little behind and darker. Rotate from the top. -->
+    <g id="leg_back_left">
+      <rect x="146" y="360" width="18" height="74" rx="9" fill="#8A5428" stroke="#5C3317" stroke-width="5"/>
+      <ellipse cx="155" cy="436" rx="13" ry="8" fill="#0F172A"/>
+    </g>
+    <g id="leg_back_right">
+      <rect x="236" y="360" width="18" height="74" rx="9" fill="#8A5428" stroke="#5C3317" stroke-width="5"/>
+      <ellipse cx="245" cy="436" rx="13" ry="8" fill="#0F172A"/>
+    </g>
+
+    <!-- Short tail, flicks up when happy. Pivot at (262, 352). -->
+    <g id="tail">
+      <path d="M258 352 Q286 326 290 340 Q292 356 266 362 Z" fill="#B66A33" stroke="#5C3317" stroke-width="5" stroke-linejoin="round"/>
+      <path d="M282 336 Q290 338 289 346" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-linecap="round"/>
+    </g>
+
+    <!-- Front legs. Rotate from the top for walking / a little hop. -->
+    <g id="leg_front_left">
+      <rect x="168" y="372" width="20" height="62" rx="10" fill="#B66A33" stroke="#5C3317" stroke-width="5"/>
+      <ellipse id="hoof_left" cx="178" cy="438" rx="15" ry="9" fill="#0F172A"/>
+    </g>
+    <g id="leg_front_right">
+      <rect x="212" y="372" width="20" height="62" rx="10" fill="#B66A33" stroke="#5C3317" stroke-width="5"/>
+      <ellipse id="hoof_right" cx="222" cy="438" rx="15" ry="9" fill="#0F172A"/>
+    </g>
+
+    <g id="body_lower">
+      <ellipse id="body" cx="200" cy="346" rx="72" ry="52" fill="#B66A33" stroke="#5C3317" stroke-width="6"/>
+      <ellipse id="belly" cx="200" cy="374" rx="38" ry="20" fill="#FDE7C8"/>
+      <!-- The kancil's white throat stripes, on the chest under the chin. -->
+      <g id="throat_stripes" fill="none" stroke="#FFFFFF" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M170 312 L200 330 L230 312" stroke-width="9"/>
+      </g>
+    </g>
+
+    <g id="head_group">
+      <!-- Ears sit behind the head; pivot at their base to droop (sad) or perk up. -->
+      <g id="ear_left">
+        <path d="M150 168 Q92 120 78 58 Q132 82 176 150 Z" fill="#B66A33" stroke="#5C3317" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M150 156 Q108 120 98 82 Q134 102 164 146 Z" fill="#FDA4AF"/>
+      </g>
+      <g id="ear_right">
+        <path d="M250 168 Q308 120 322 58 Q268 82 224 150 Z" fill="#B66A33" stroke="#5C3317" stroke-width="6" stroke-linejoin="round"/>
+        <path d="M250 156 Q292 120 302 82 Q266 102 236 146 Z" fill="#FDA4AF"/>
+      </g>
+
+      <ellipse id="head" cx="200" cy="222" rx="92" ry="80" fill="#B66A33" stroke="#5C3317" stroke-width="6"/>
+      <ellipse id="head_shine" cx="148" cy="178" rx="20" ry="11" fill="#FFFFFF" opacity="0.25" transform="rotate(-25 148 178)"/>
+      <!-- A darker stripe down the forehead, like a real mousedeer. -->
+      <path id="forehead_stripe" d="M200 146 Q190 176 200 204 Q210 176 200 146 Z" fill="#8A5428"/>
+
+      <g id="face">
+        <g id="cheeks">
+          <ellipse id="cheek_left" cx="134" cy="252" rx="15" ry="9" fill="#FDA4AF" opacity="0.9"/>
+          <ellipse id="cheek_right" cx="266" cy="252" rx="15" ry="9" fill="#FDA4AF" opacity="0.9"/>
+        </g>
+
+        <ellipse id="muzzle" cx="200" cy="260" rx="44" ry="32" fill="#FDE7C8"/>
+
+        <!-- Eyes: big and bright. Move pupils to look around; scale on Y to blink. -->
+        <g id="eye_left">
+          <ellipse id="eye_left_white" cx="160" cy="214" rx="19" ry="23" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <g id="pupil_left">
+            <circle cx="164" cy="217" r="11" fill="#0F172A"/>
+            <circle cx="168" cy="211" r="4" fill="#FFFFFF"/>
+            <circle cx="160" cy="222" r="2" fill="#FFFFFF"/>
+          </g>
+          <!-- Lashes: one flick each, for a clever, lively look. -->
+          <path d="M144 198 L136 190" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+        </g>
+        <g id="eye_right">
+          <ellipse id="eye_right_white" cx="240" cy="214" rx="19" ry="23" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <g id="pupil_right">
+            <circle cx="244" cy="217" r="11" fill="#0F172A"/>
+            <circle cx="248" cy="211" r="4" fill="#FFFFFF"/>
+            <circle cx="240" cy="222" r="2" fill="#FFFFFF"/>
+          </g>
+          <path d="M256 198 L264 190" stroke="#0F172A" stroke-width="4" stroke-linecap="round"/>
+        </g>
+
+        <!-- Clever brows: shown by default, one slightly raised. -->
+        <g id="brows">
+          <path id="brow_left" d="M144 184 Q160 178 176 184" fill="none" stroke="#3F2A1D" stroke-width="5" stroke-linecap="round"/>
+          <path id="brow_right" d="M224 180 Q240 172 256 178" fill="none" stroke="#3F2A1D" stroke-width="5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Alternative eyes (hidden): turn on for happy / sleepy / sly -->
+        <g id="eyes_happy" opacity="0">
+          <path d="M142 220 Q160 198 178 220" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+          <path d="M222 220 Q240 198 258 220" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <g id="eyes_sleepy" opacity="0">
+          <path d="M142 214 Q160 228 178 214" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+          <path d="M222 214 Q240 228 258 214" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round"/>
+        </g>
+        <!-- Sly (hidden): half-closed lids, for "I know something you don't" hints. -->
+        <g id="eyes_sly" opacity="0">
+          <path d="M141 210 L179 210" stroke="#B66A33" stroke-width="22" stroke-linecap="round"/>
+          <path d="M221 210 L259 210" stroke="#B66A33" stroke-width="22" stroke-linecap="round"/>
+          <path d="M141 216 L179 214" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+          <path d="M221 214 L259 216" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <g id="brows_sad" opacity="0">
+          <path d="M144 190 L172 180" stroke="#3F2A1D" stroke-width="5" stroke-linecap="round"/>
+          <path d="M228 180 L256 190" stroke="#3F2A1D" stroke-width="5" stroke-linecap="round"/>
+        </g>
+
+        <g id="nose">
+          <ellipse cx="200" cy="248" rx="15" ry="10" fill="#3F2A1D"/>
+          <ellipse cx="195" cy="245" rx="5" ry="3" fill="#FFFFFF" opacity="0.5"/>
+        </g>
+
+        <!-- Mouths: only mouth_smirk is visible by default -->
+        <path id="mouth_smirk" d="M186 270 Q202 282 220 266" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        <g id="mouth_open" opacity="0">
+          <path d="M182 266 Q200 300 218 266 Z" fill="#0F172A" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
+          <ellipse id="tongue" cx="200" cy="282" rx="8" ry="5" fill="#FB7185"/>
+        </g>
+        <path id="mouth_sad" d="M186 278 Q200 266 214 278" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round" opacity="0"/>
+        <ellipse id="mouth_o" cx="200" cy="274" rx="7" ry="9" fill="#0F172A" opacity="0"/>
+      </g>
+    </g>
+
+    <!-- Extras (hidden) -->
+    <g id="idea" opacity="0">
+      <!-- A light bulb for hints. -->
+      <circle cx="320" cy="96" r="30" fill="#FDE047" stroke="#CA8A04" stroke-width="5"/>
+      <rect x="306" y="124" width="28" height="18" rx="5" fill="#94A3B8" stroke="#475569" stroke-width="4"/>
+      <path d="M312 94 Q320 82 328 94" fill="none" stroke="#CA8A04" stroke-width="4" stroke-linecap="round"/>
+      <path d="M320 50 L320 38 M352 64 L362 56 M288 64 L278 56" stroke="#FACC15" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <g id="sparkles" opacity="0">
+      <path d="M62 150 L68 166 L84 172 L68 178 L62 194 L56 178 L40 172 L56 166 Z" fill="#FACC15"/>
+      <path d="M340 190 L345 202 L357 207 L345 212 L340 224 L335 212 L323 207 L335 202 Z" fill="#FACC15"/>
+      <path d="M70 270 L74 279 L83 283 L74 287 L70 296 L66 287 L57 283 L66 279 Z" fill="#8B5CF6"/>
+    </g>
+    <g id="zzz" opacity="0" fill="#B66A33" font-family="Arial, sans-serif" font-weight="bold">
+      <text x="300" y="120" font-size="34">Z</text>
+      <text x="328" y="86" font-size="24">z</text>
+      <text x="348" y="62" font-size="18">z</text>
+    </g>
+    <g id="sweat" opacity="0">
+      <path d="M282 176 Q270 200 282 208 Q294 200 282 176 Z" fill="#7DD3FC" stroke="#0EA5E9" stroke-width="3"/>
+    </g>
+  </g>
+</svg>

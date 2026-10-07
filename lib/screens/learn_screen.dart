@@ -94,61 +94,100 @@ class LearnScreen extends StatelessWidget {
                         ],
                       ),
                     ),
+                    const SizedBox(height: 24),
+                    Text('Games', style: shad.textTheme.h4),
+                    Text('Play to practise · 📷 needs the camera', style: shad.textTheme.muted),
                     const SizedBox(height: 12),
-                    const _SpeedRunCard(),
-                    const SizedBox(height: 12),
-                    const _MemoryCard(),
-                    const SizedBox(height: 12),
-                    const _TrueFalseCard(),
-                    const SizedBox(height: 12),
-                    _GameCard(
-                      emoji: '🧩',
-                      title: 'Odd One Out',
-                      subtitle: 'Spot the sign from a different topic',
-                      colors: const [Color(0xFFF59E0B), Color(0xFFF97316)],
-                      best: data.oddOneOutBestScore,
-                      open: () => const OddOneOutScreen(),
+                    _GameGrid(
+                      tiles: [
+                        _GameTile(
+                          emoji: '🧠',
+                          title: 'Memory Match',
+                          subtitle: 'Pair each sign with its meaning',
+                          colors: const [Color(0xFF14B8A6), Color(0xFF0EA5E9)],
+                          open: () => const MemoryMatchScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '✅',
+                          title: 'True or False',
+                          subtitle: 'Does the sign match the word?',
+                          colors: const [Color(0xFF0D9488), Color(0xFF4F46E5)],
+                          best: data.trueFalseBest,
+                          open: () => const TrueFalseScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🧩',
+                          title: 'Odd One Out',
+                          subtitle: 'Spot the sign from another topic',
+                          colors: const [Color(0xFFF59E0B), Color(0xFFF97316)],
+                          best: data.oddOneOutBestScore,
+                          open: () => const OddOneOutScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🧱',
+                          title: 'Sign Builder',
+                          subtitle: 'Put signs in order to make a phrase',
+                          colors: const [Color(0xFF10B981), Color(0xFF0D9488)],
+                          best: data.signBuilderBestScore,
+                          open: () => const SignBuilderScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🔍',
+                          title: 'Word Search',
+                          subtitle: 'Watch the sign, find its word',
+                          colors: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
+                          best: data.wordSearchBestScore,
+                          open: () => const WordSearchScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '⚡',
+                          title: 'Speed Run',
+                          subtitle: 'Read and spell fingerspelling, fast',
+                          colors: const [Color(0xFFEC4899), Color(0xFFF59E0B)],
+                          badge: data.speedRunTopSpeed > 0
+                              ? 'Best ${SpeedRunScreen.formatSpeed(data.speedRunTopSpeed / 10)}/s'
+                              : null,
+                          camera: true,
+                          open: () => const SpeedRunScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🚀',
+                          title: 'Sign Defender',
+                          subtitle: 'Sign the falling letters',
+                          colors: const [Color(0xFF1E1B4B), Color(0xFF6D28D9)],
+                          best: data.defenderBestScore,
+                          camera: true,
+                          open: () => const SignDefenderScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🎈',
+                          title: 'Sign Hangman',
+                          subtitle: 'Fingerspell to guess the word',
+                          colors: const [Color(0xFF38BDF8), Color(0xFFA78BFA)],
+                          best: data.hangmanBestScore,
+                          camera: true,
+                          open: () => const SignHangmanScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '📸',
+                          title: 'Freeze Frame',
+                          subtitle: 'Sign the flashed sign from memory',
+                          colors: const [Color(0xFF06B6D4), Color(0xFF2563EB)],
+                          best: data.freezeFrameBestScore,
+                          camera: true,
+                          open: () => const FreezeFrameScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '👋',
+                          title: 'Bimo Says',
+                          subtitle: 'Copy Bimo\'s signs in order',
+                          colors: const [Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF97316)],
+                          best: data.bimoSaysBestAny,
+                          camera: true,
+                          open: () => const BimoSaysScreen(),
+                        ),
+                      ],
                     ),
-                    const SizedBox(height: 12),
-                    _GameCard(
-                      emoji: '🧱',
-                      title: 'Sign Builder',
-                      subtitle: 'Put the signs in order to make a phrase',
-                      colors: const [Color(0xFF10B981), Color(0xFF0D9488)],
-                      best: data.signBuilderBestScore,
-                      open: () => const SignBuilderScreen(),
-                    ),
-                    const SizedBox(height: 12),
-                    _GameCard(
-                      emoji: '🔍',
-                      title: 'Word Search',
-                      subtitle: 'Watch the sign, find its word in the letters',
-                      colors: const [Color(0xFF6366F1), Color(0xFF8B5CF6)],
-                      best: data.wordSearchBestScore,
-                      open: () => const WordSearchScreen(),
-                    ),
-                    const SizedBox(height: 12),
-                    const _DefenderCard(),
-                    const SizedBox(height: 12),
-                    _GameCard(
-                      emoji: '🎈',
-                      title: 'Sign Hangman',
-                      subtitle: 'Guess the word by fingerspelling letters',
-                      colors: const [Color(0xFF38BDF8), Color(0xFFA78BFA)],
-                      best: data.hangmanBestScore,
-                      open: () => const SignHangmanScreen(),
-                    ),
-                    const SizedBox(height: 12),
-                    _GameCard(
-                      emoji: '📸',
-                      title: 'Freeze Frame',
-                      subtitle: 'A sign flashes — sign it back from memory',
-                      colors: const [Color(0xFF06B6D4), Color(0xFF2563EB)],
-                      best: data.freezeFrameBestScore,
-                      open: () => const FreezeFrameScreen(),
-                    ),
-                    const SizedBox(height: 12),
-                    const _BimoSaysCard(),
                     const SizedBox(height: 12),
                     const _DuelCard(),
                   ],
@@ -520,71 +559,6 @@ class _QuizCard extends StatelessWidget {
   }
 }
 
-/// Full-width card for the fingerspelling speed run, with the top speed.
-class _SpeedRunCard extends StatelessWidget {
-  const _SpeedRunCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final top = UserData.instance.speedRunTopSpeed;
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFFEC4899), Color(0xFFF59E0B)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SpeedRunScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('⚡', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Speed Run',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Read and spell fingerspelling, fast',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                if (top > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Best ${SpeedRunScreen.formatSpeed(top / 10)}/s',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 /// Opens [DuelScreen].
 class _DuelCard extends StatelessWidget {
   const _DuelCard();
@@ -621,253 +595,6 @@ class _DuelCard extends StatelessWidget {
                       const SizedBox(height: 2),
                       Text(
                         'Challenge a friend with a code',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Opens [BimoSaysScreen].
-class _BimoSaysCard extends StatelessWidget {
-  const _BimoSaysCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final data = UserData.instance;
-    final best = [data.bimoSaysBest('alphabet'), data.bimoSaysBest('number')].reduce((a, b) => a > b ? a : b);
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF7C3AED), Color(0xFFDB2777), Color(0xFFF97316)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const BimoSaysScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('👋', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Bimo Says',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Copy Bimo\'s signs in the right order',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                if (best > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Best $best',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Opens [SignDefenderScreen].
-class _DefenderCard extends StatelessWidget {
-  const _DefenderCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final best = UserData.instance.defenderBestScore;
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF1E1B4B), Color(0xFF6D28D9)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignDefenderScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('🚀', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Sign Defender',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Sign the falling letters before they land',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                if (best > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Best $best',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Opens [TrueFalseScreen].
-class _TrueFalseCard extends StatelessWidget {
-  const _TrueFalseCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final best = UserData.instance.trueFalseBest;
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF0D9488), Color(0xFF4F46E5)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const TrueFalseScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('✅', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'True or False',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Swipe: does the sign match the word?',
-                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
-                      ),
-                    ],
-                  ),
-                ),
-                if (best > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.2),
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Best $best',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
-                    ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Opens [MemoryMatchScreen].
-class _MemoryCard extends StatelessWidget {
-  const _MemoryCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
-      clipBehavior: Clip.antiAlias,
-      child: Ink(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            colors: [Color(0xFF14B8A6), Color(0xFF0EA5E9)],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-        ),
-        child: InkWell(
-          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const MemoryMatchScreen())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                const Text('🧠', style: TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Memory Match',
-                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Flip cards and pair each sign with its meaning',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
                       ),
                     ],
@@ -980,72 +707,147 @@ class _ReviewCard extends StatelessWidget {
   }
 }
 
-/// Full-width gradient card that opens a game, with its best score if any.
-class _GameCard extends StatelessWidget {
-  const _GameCard({
+/// Two columns of [_GameTile]s, each row as tall as its tallest tile.
+class _GameGrid extends StatelessWidget {
+  const _GameGrid({required this.tiles});
+
+  final List<_GameTile> tiles;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        for (var i = 0; i < tiles.length; i += 2)
+          Padding(
+            padding: EdgeInsets.only(top: i == 0 ? 0 : 12),
+            child: IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Expanded(child: tiles[i]),
+                  const SizedBox(width: 12),
+                  Expanded(child: i + 1 < tiles.length ? tiles[i + 1] : const SizedBox.shrink()),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// A game in the grid: gradient, emoji, title, a line about it, and its
+/// best score (or "Play"). Camera games get a 📷 badge.
+class _GameTile extends StatelessWidget {
+  const _GameTile({
     required this.emoji,
     required this.title,
     required this.subtitle,
     required this.colors,
-    required this.best,
     required this.open,
+    this.best = 0,
+    this.badge,
+    this.camera = false,
   });
 
   final String emoji;
   final String title;
   final String subtitle;
   final List<Color> colors;
-
-  /// Best score, or 0 for none yet.
-  final int best;
   final Widget Function() open;
+
+  /// Best score (0 = none yet), shown as "Best 120" unless [badge] is given.
+  final int best;
+  final String? badge;
+  final bool camera;
 
   @override
   Widget build(BuildContext context) {
+    final label = badge ?? (best > 0 ? 'Best $best' : null);
     return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      borderRadius: BorderRadius.circular(AppTheme.radius + 6),
       clipBehavior: Clip.antiAlias,
+      elevation: 0,
       child: Ink(
         decoration: BoxDecoration(
           gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
         ),
         child: InkWell(
           onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 32)),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
-                    ],
-                  ),
+          child: Stack(
+            children: [
+              // A soft bubble in the corner, like the game screens' heroes.
+              Positioned(
+                right: -26,
+                top: -26,
+                child: Container(
+                  width: 86,
+                  height: 86,
+                  decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.12)),
                 ),
-                if (best > 0)
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
-                      borderRadius: BorderRadius.circular(999),
+              ),
+              Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 50,
+                          height: 50,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(emoji, style: const TextStyle(fontSize: 28)),
+                        ),
+                        const Spacer(),
+                        if (camera)
+                          Tooltip(
+                            message: 'Uses the camera',
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text('📷', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                      ],
                     ),
-                    child: Text(
-                      'Best $best',
-                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    const SizedBox(height: 10),
+                    Text(
+                      title,
+                      style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w900),
                     ),
-                  )
-                else
-                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
-              ],
-            ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                    ),
+                    const Spacer(),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        label ?? 'Play ›',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),

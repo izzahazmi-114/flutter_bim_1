@@ -191,7 +191,7 @@ Future<void> showAchievementUnlocked(BuildContext context, Achievement a, int le
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Mascot(size: 110, celebrateOnStart: true),
+                  const Mascot(size: 110, mood: MascotMood.surprised, celebrateOnStart: true),
                   const SizedBox(width: 8),
                   AchievementMedal(a, level: level, size: 96),
                 ],

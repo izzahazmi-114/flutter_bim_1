@@ -228,7 +228,7 @@ Future<void> _showGoalReached(BuildContext context) {
         content: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Mascot(size: 120, celebrateOnStart: true),
+            const Mascot(size: 120, mood: MascotMood.love, celebrateOnStart: true),
             const SizedBox(height: 12),
             Text('Daily goal reached! ⭐', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
             const SizedBox(height: 6),

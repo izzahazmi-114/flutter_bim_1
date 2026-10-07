@@ -388,7 +388,7 @@ class _BimoSaysScreenState extends State<BimoSaysScreen> with SingleTickerProvid
                 children: [
                   Mascot(
                     size: 110,
-                    mood: game.longest == 0 ? MascotMood.sad : MascotMood.happy,
+                    mood: game.longest == 0 ? MascotMood.oops : MascotMood.happy,
                     celebrateOnStart: good,
                   ),
                   const SizedBox(height: 4),
@@ -533,7 +533,7 @@ class _StageView extends StatelessWidget {
                         controller: bimo,
                         mood: switch (phase) {
                           _Phase.won => MascotMood.happy,
-                          _Phase.lost => MascotMood.sad,
+                          _Phase.lost => MascotMood.oops,
                           _ => MascotMood.idle,
                         },
                       ),

@@ -184,7 +184,7 @@ void main() {
         Random(1),
       );
       for (var r = 0; r < rounds.length; r++) {
-        expect(find.text('Phrase ${r + 1} / ${rounds.length}'), findsOneWidget);
+        expect(find.text('Phrase ${r + 1}/${rounds.length}'), findsOneWidget);
         // Tap each word's tile in order (tiles show the Malay word).
         for (final sign in rounds[r].answer) {
           final tile = find.text(sign.malay).last;
@@ -201,7 +201,7 @@ void main() {
         await tester.tap(next);
         await settle(tester);
       }
-      expect(find.textContaining('of ${rounds.length} phrases'), findsOneWidget);
+      expect(find.text('${rounds.length}/${rounds.length}'), findsOneWidget);
       expect(UserData.instance.signBuilderBestScore, 10 * rounds.length);
     });
   });

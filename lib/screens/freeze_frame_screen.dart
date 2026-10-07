@@ -14,6 +14,7 @@ import '../services/sfx.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
 import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
 import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
@@ -194,88 +195,65 @@ class _FreezeFrameScreenState extends State<FreezeFrameScreen> with SingleTicker
 
   Widget _intro(BuildContext context) {
     final theme = Theme.of(context);
-    final best = UserData.instance.freezeFrameBestScore;
     final sample = _signs[SignMode.alphabet]?['B'];
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [_night, _blue],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            borderRadius: BorderRadius.circular(28),
-          ),
-          child: Row(
+        GameHero(
+          colors: const [_night, _blue],
+          title: 'Freeze Frame',
+          tagline: 'A sign flashes for a moment — sign it back from memory!',
+          art: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              _FrameCard(
-                size: 80,
-                child: sample == null ? null : SignImage(sample, fit: BoxFit.cover, decodeWidth: 80),
+              GameFloat(
+                tilt: -0.08,
+                child: _FrameCard(
+                  size: 84,
+                  child: sample == null ? null : SignImage(sample, fit: BoxFit.cover, decodeWidth: 84),
+                ),
               ),
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 6),
-                child: Icon(Icons.arrow_forward_rounded, color: Colors.white, size: 30),
+                child: Text('⚡', style: TextStyle(fontSize: 26)),
               ),
-              const _FrameCard(size: 80),
-              const SizedBox(width: 8),
-              const Mascot(size: 60, mood: MascotMood.happy),
+              const GameFloat(phase: 2, tilt: 0.08, child: _FrameCard(size: 84)),
+              const SizedBox(width: 6),
+              const Mascot(size: 62, mood: MascotMood.happy),
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('📸', 'A sign flashes for a moment, then hides'),
-          ('✋', 'Sign it back to the camera from memory'),
-          ('⏱', 'You have ${FreezeFrameGame.recallSeconds.round()} seconds — the flash gets shorter every round'),
-          ('❤️', 'Running out of time costs one of 3 lives'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
-              ],
-            ),
-          ),
-        const SizedBox(height: 8),
-        Row(
-          children: [
-            for (final (mode, emoji, label) in const [
-              (SignMode.alphabet, '🔤', 'Letters'),
-              (SignMode.number, '🔢', 'Numbers'),
-            ])
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4),
-                  child: ChoiceChip(
-                    label: SizedBox(
-                      width: double.infinity,
-                      child: Text('$emoji  $label', textAlign: TextAlign.center),
-                    ),
-                    selected: _mode == mode,
-                    showCheckmark: false,
-                    selectedColor: _cyan,
-                    onSelected: (_) => setState(() => _mode = mode),
-                  ),
-                ),
-              ),
+        const SizedBox(height: 14),
+        GameHowTo(
+          color: _blue,
+          steps: [
+            ('📸', 'Watch the flash'),
+            ('✋', 'Sign it from memory'),
+            ('⏱', '${FreezeFrameGame.recallSeconds.round()} s · 3 lives'),
           ],
         ),
-        if (best > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '🏆 Best score: $best',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            for (final (i, (mode, emoji, label)) in const [
+              (SignMode.alphabet, '🔤', 'Letters'),
+              (SignMode.number, '🔢', 'Numbers'),
+            ].indexed) ...[
+              if (i > 0) const SizedBox(width: 10),
+              Expanded(
+                child: GameOptionTile(
+                  emoji: emoji,
+                  label: label,
+                  detail: '${_signs[mode]?.length ?? 0} signs',
+                  colors: const [_cyan, _blue],
+                  selected: _mode == mode,
+                  onTap: () => setState(() => _mode = mode),
+                ),
+              ),
+            ],
+          ],
+        ),
+        GameBest(UserData.instance.freezeFrameBestScore),
         const SizedBox(height: 16),
         GlowButton(
           colors: const [_cyan, _blue],
@@ -345,7 +323,6 @@ class _FreezeFrameScreenState extends State<FreezeFrameScreen> with SingleTicker
   /// Round, lives and score; the flashed / hidden / answered sign; a timer bar.
   Widget _stage(FreezeFrameGame game) {
     final sign = _current[game.target];
-    const label = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14);
     final (String title, Color barColor) = switch (game.phase) {
       FramePhase.flash => ('Remember it!', _cyan),
       FramePhase.recall => ('Now sign it!', Colors.amber),
@@ -358,12 +335,11 @@ class _FreezeFrameScreenState extends State<FreezeFrameScreen> with SingleTicker
         children: [
           Row(
             children: [
-              Text('Round ${game.round}', style: label),
+              HudPill.text('Round ${game.round}', onDark: true),
               const Spacer(),
-              for (var i = 0; i < 3; i++)
-                Icon(Icons.favorite_rounded, size: 18, color: i < game.lives ? _wrong : Colors.white24),
-              const SizedBox(width: 12),
-              Text('⭐ ${game.score}', style: label),
+              HudLives(left: game.lives, total: 3, onDark: true),
+              const SizedBox(width: 8),
+              HudPill.text('⭐ ${game.score}', onDark: true),
             ],
           ),
           const SizedBox(height: 8),
@@ -415,39 +391,21 @@ class _FreezeFrameScreenState extends State<FreezeFrameScreen> with SingleTicker
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_night, _blue],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                children: [
-                  Mascot(size: 110, mood: game.signed == 0 ? MascotMood.sad : MascotMood.happy, celebrateOnStart: good),
-                  const SizedBox(height: 6),
-                  Text(
-                    game.signed == 0
-                        ? 'Those were quick! Try again'
-                        : good
-                        ? 'Hebat! What a memory! 📸'
-                        : 'Nice — keep practising!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    '${game.score}',
-                    style: const TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'points · ${game.signed} signed · reached round ${game.round}',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
-                  ),
-                ],
-              ),
+            GameResultHeader(
+              colors: const [_night, _blue],
+              headline: game.signed == 0
+                  ? 'Those were quick! Try again'
+                  : good
+                  ? 'Hebat! What a memory! 📸'
+                  : 'Nice — keep practising!',
+              score: game.score,
+              happy: game.signed > 0,
+              celebrate: good,
+              stats: [
+                GameStat(emoji: '✋', value: '${game.signed}', label: 'signed'),
+                GameStat(emoji: '🏁', value: '${game.round}', label: 'round reached'),
+                GameStat(emoji: '⚡', value: '${game.flashSeconds.toStringAsFixed(1)}s', label: 'last flash'),
+              ],
             ),
             XpChip(UserData.freezeFrameXp(game.signed)),
             if (_newBest)

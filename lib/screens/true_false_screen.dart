@@ -386,7 +386,7 @@ class _TrueFalseScreenState extends State<TrueFalseScreen> with SingleTickerProv
                 children: [
                   Mascot(
                     size: 110,
-                    mood: game.correct == 0 ? MascotMood.sad : MascotMood.happy,
+                    mood: game.correct == 0 ? MascotMood.oops : MascotMood.happy,
                     celebrateOnStart: good,
                   ),
                   Text(

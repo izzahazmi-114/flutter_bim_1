@@ -4,7 +4,31 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 /// Bimo's facial expression. The design source is design/mascot/bimo.svg.
-enum MascotMood { idle, happy, sad, sleepy }
+enum MascotMood {
+  idle,
+  happy,
+  sad,
+  sleepy,
+
+  /// Wide eyes and an "O" mouth, with a "!": a new badge, a big moment.
+  surprised,
+
+  /// Looking up, one brow raised, thought bubbles: working something out.
+  thinking,
+
+  /// One eye closed, tongue out: a tip, something fun.
+  wink,
+
+  /// Heart eyes and floating hearts: a goal reached, a favourite.
+  love,
+
+  /// Raised brows, a big toothy smile and cheer lines: well done.
+  proud,
+
+  /// Worried brows, a wobbly smile and a sweat drop: a gentle "try again"
+  /// for mistakes, kinder than [sad].
+  oops,
+}
 
 /// Plays one-shot animations on a [Mascot], e.g. `controller.celebrate()`.
 class MascotController {
@@ -196,11 +220,27 @@ class _BimoPainter extends CustomPainter {
     _thumb(canvas, celebrating ? c : null);
     _palm(canvas);
     _face(canvas, celebrating: celebrating);
-    if (mood == MascotMood.sad && !celebrating) _sweat(canvas);
+    if ((mood == MascotMood.sad || mood == MascotMood.oops) && !celebrating) _sweat(canvas);
     canvas.restore();
 
-    if (celebrating) _sparkles(canvas, c);
-    if (sleepy && !celebrating) _zzz(canvas);
+    if (celebrating) {
+      _sparkles(canvas, c);
+      return;
+    }
+    switch (mood) {
+      case MascotMood.sleepy:
+        _zzz(canvas);
+      case MascotMood.surprised:
+        _exclaim(canvas);
+      case MascotMood.thinking:
+        _thinkDots(canvas);
+      case MascotMood.love:
+        _hearts(canvas);
+      case MascotMood.proud:
+        _cheer(canvas);
+      case MascotMood.idle || MascotMood.happy || MascotMood.sad || MascotMood.wink || MascotMood.oops:
+        break;
+    }
   }
 
   void _legs(Canvas canvas) {
@@ -269,7 +309,7 @@ class _BimoPainter extends CustomPainter {
   }
 
   void _face(Canvas canvas, {required bool celebrating}) {
-    final happy = celebrating || mood == MascotMood.happy;
+    final m = celebrating ? MascotMood.happy : mood;
     // Cheeks
     for (final x in [146.0, 256.0]) {
       canvas.drawOval(
@@ -279,51 +319,146 @@ class _BimoPainter extends CustomPainter {
     }
 
     // Eyes: squinty arcs while celebrating, closed when sleepy, otherwise
-    // open and blinking.
+    // open and blinking (shapes per mood).
     final open = 1 - blink.value;
     if (celebrating) {
       _arc(canvas, 152, 282, 168, 262, 184, 6);
       _arc(canvas, 218, 282, 234, 262, 250, 6);
-    } else if (mood == MascotMood.sleepy || open < 0.2) {
+    } else if (m == MascotMood.love) {
+      for (final cx in [168.0, 234.0]) {
+        _heart(canvas, Offset(cx, 278), 1, const Color(0xFFF43F5E), const Color(0xFFBE123C));
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(cx - 8, 270), width: 8, height: 6),
+          _fill(Colors.white.withValues(alpha: 0.8)),
+        );
+      }
+    } else if (m == MascotMood.sleepy || (open < 0.2 && m != MascotMood.wink)) {
       _arc(canvas, 152, 276, 168, 290, 184, 6);
       _arc(canvas, 218, 276, 234, 290, 250, 6);
     } else {
+      if (m == MascotMood.wink) {
+        _arc(canvas, 152, 282, 168, 262, 184, 6);
+      }
       for (final cx in [168.0, 234.0]) {
-        canvas.save();
-        canvas.translate(cx, 276);
-        canvas.scale(1, open);
-        final white = Rect.fromCenter(center: Offset.zero, width: 34, height: 42);
-        canvas.drawOval(white, _fill(Colors.white));
-        canvas.drawOval(white, _stroke(_navy, 4));
-        canvas.drawCircle(const Offset(3, 3), 10, _fill(_navy));
-        canvas.drawCircle(const Offset(7, -2), 3.5, _fill(Colors.white));
-        canvas.restore();
+        if (m == MascotMood.wink && cx == 168) continue;
+        _eye(canvas, cx, open < 0.2 ? 0.2 : open, m);
       }
     }
 
-    // Brows and mouth
-    if (happy) {
-      final mouth = Path()
-        ..moveTo(180, 310)
-        ..quadraticBezierTo(201, 350, 222, 310)
-        ..close();
-      canvas.drawPath(mouth, _fill(_navy));
-      canvas.drawPath(mouth, _stroke(_navy, 4));
-      canvas.drawOval(Rect.fromCenter(center: const Offset(201, 328), width: 18, height: 12), _fill(const Color(0xFFFB7185)));
-    } else if (mood == MascotMood.sad) {
-      canvas.drawLine(const Offset(152, 246), const Offset(182, 240), _stroke(_navy, 5));
-      canvas.drawLine(const Offset(220, 240), const Offset(250, 246), _stroke(_navy, 5));
-      _arc(canvas, 186, 326, 201, 312, 216, 5);
-    } else if (mood == MascotMood.sleepy) {
-      // Small "o" that breathes with the bob.
-      final breathe = 1 + sin(bob.value * 2 * pi) * 0.15;
-      canvas.drawOval(
-        Rect.fromCenter(center: const Offset(201, 320), width: 16 * breathe, height: 20 * breathe),
-        _fill(_navy),
-      );
-    } else {
-      _arc(canvas, 184, 314, 201, 332, 218, 5);
+    // Brows
+    final brow = _stroke(_navy, 5);
+    switch (m) {
+      case MascotMood.sad || MascotMood.oops:
+        canvas.drawLine(const Offset(152, 246), const Offset(182, 240), brow);
+        canvas.drawLine(const Offset(220, 240), const Offset(250, 246), brow);
+      case MascotMood.surprised || MascotMood.proud:
+        _arc2(canvas, 150, 240, 168, 228, 186, 238, 5);
+        _arc2(canvas, 216, 238, 234, 228, 252, 240, 5);
+      case MascotMood.thinking:
+        canvas.drawLine(const Offset(152, 248), const Offset(182, 247), brow);
+        _arc2(canvas, 218, 240, 234, 228, 250, 236, 5);
+      case MascotMood.idle || MascotMood.happy || MascotMood.sleepy || MascotMood.wink || MascotMood.love:
+        break;
     }
+
+    // Mouth
+    switch (m) {
+      case MascotMood.happy || MascotMood.love:
+        final mouth = Path()
+          ..moveTo(180, 310)
+          ..quadraticBezierTo(201, 350, 222, 310)
+          ..close();
+        canvas.drawPath(mouth, _fill(_navy));
+        canvas.drawPath(mouth, _stroke(_navy, 4));
+        canvas.drawOval(Rect.fromCenter(center: const Offset(201, 328), width: 18, height: 12), _fill(const Color(0xFFFB7185)));
+      case MascotMood.sad:
+        _arc(canvas, 186, 326, 201, 312, 216, 5);
+      case MascotMood.sleepy:
+        // Small "o" that breathes with the bob.
+        final breathe = 1 + sin(bob.value * 2 * pi) * 0.15;
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(201, 320), width: 16 * breathe, height: 20 * breathe),
+          _fill(_navy),
+        );
+      case MascotMood.surprised:
+        canvas.drawOval(Rect.fromCenter(center: const Offset(201, 324), width: 22, height: 28), _fill(_navy));
+      case MascotMood.thinking:
+        canvas.drawLine(const Offset(187, 323), const Offset(215, 316), _stroke(_navy, 5));
+      case MascotMood.wink:
+        canvas.drawCircle(const Offset(210, 328), 7, _fill(const Color(0xFFFB7185)));
+        canvas.drawCircle(const Offset(210, 328), 7, _stroke(_navy, 3));
+        _arc(canvas, 180, 312, 201, 336, 222, 5);
+      case MascotMood.proud:
+        final mouth = Path()
+          ..moveTo(176, 310)
+          ..quadraticBezierTo(201, 350, 226, 310)
+          ..close();
+        canvas.drawPath(mouth, _fill(_navy));
+        canvas.drawPath(mouth, _stroke(_navy, 4));
+        canvas.drawPath(
+          Path()
+            ..moveTo(181, 313)
+            ..lineTo(221, 313)
+            ..lineTo(217, 321)
+            ..lineTo(185, 321)
+            ..close(),
+          _fill(Colors.white),
+        );
+      case MascotMood.oops:
+        canvas.drawPath(
+          Path()
+            ..moveTo(184, 322)
+            ..quadraticBezierTo(192, 313, 201, 319)
+            ..quadraticBezierTo(210, 325, 218, 316),
+          _stroke(_navy, 5),
+        );
+      case MascotMood.idle:
+        _arc(canvas, 184, 314, 201, 332, 218, 5);
+    }
+  }
+
+  /// An open eye at [cx], squashed by [open] while blinking. Surprised eyes
+  /// are bigger with small pupils; thinking eyes look up and to the side.
+  void _eye(Canvas canvas, double cx, double open, MascotMood m) {
+    final surprised = m == MascotMood.surprised;
+    canvas.save();
+    canvas.translate(cx, surprised ? 274 : 276);
+    canvas.scale(1, open);
+    final white = Rect.fromCenter(center: Offset.zero, width: surprised ? 38 : 34, height: surprised ? 48 : 42);
+    canvas.drawOval(white, _fill(Colors.white));
+    canvas.drawOval(white, _stroke(_navy, 4));
+    if (surprised) {
+      canvas.drawCircle(const Offset(0, 3), 7, _fill(_navy));
+      canvas.drawCircle(const Offset(3, -1), 2.5, _fill(Colors.white));
+    } else if (m == MascotMood.thinking) {
+      canvas.drawCircle(const Offset(9, -8), 10, _fill(_navy));
+      canvas.drawCircle(const Offset(13, -13), 3.5, _fill(Colors.white));
+    } else {
+      canvas.drawCircle(const Offset(3, 3), 10, _fill(_navy));
+      canvas.drawCircle(const Offset(7, -2), 3.5, _fill(Colors.white));
+    }
+    canvas.restore();
+  }
+
+  /// A curved line through (x1, y1) and (x2, y2), bending towards (cx, cy).
+  void _arc2(Canvas canvas, double x1, double y1, double cx, double cy, double x2, double y2, double w) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(x1, y1)
+        ..quadraticBezierTo(cx, cy, x2, y2),
+      _stroke(_navy, w),
+    );
+  }
+
+  /// A heart centred on [c], [k] times the size of the eye hearts.
+  void _heart(Canvas canvas, Offset c, double k, Color fill, Color outline) {
+    final path = Path()
+      ..moveTo(c.dx, c.dy + 14 * k)
+      ..cubicTo(c.dx - 24 * k, c.dy + k, c.dx - 15 * k, c.dy - 19 * k, c.dx, c.dy - 7 * k)
+      ..cubicTo(c.dx + 15 * k, c.dy - 19 * k, c.dx + 24 * k, c.dy + k, c.dx, c.dy + 14 * k)
+      ..close();
+    canvas.drawPath(path, _fill(fill));
+    canvas.drawPath(path, _stroke(outline, 3));
   }
 
   void _sweat(Canvas canvas) {
@@ -366,6 +501,48 @@ class _BimoPainter extends CustomPainter {
       (const Offset(54, 260), 10.0, violet),
     ]) {
       _star(canvas, pos, r * twinkle, color.withValues(alpha: opacity.clamp(0, 1).toDouble()));
+    }
+  }
+
+  /// A purple "!" that bounces a little.
+  void _exclaim(Canvas canvas) {
+    final up = sin(bob.value * 4 * pi).abs() * 8;
+    const purple = Color(0xFF8B5CF6);
+    canvas.drawRRect(RRect.fromLTRBR(318, 80 - up, 332, 124 - up, const Radius.circular(7)), _fill(purple));
+    canvas.drawCircle(Offset(325, 140 - up), 8, _fill(purple));
+  }
+
+  /// Three thought bubbles that light up one after another.
+  void _thinkDots(Canvas canvas) {
+    final base = dark ? Colors.white : _navy;
+    for (final (i, (x, y, r)) in [(306.0, 150.0, 7.0), (324.0, 122.0, 10.0), (346.0, 88.0, 14.0)].indexed) {
+      final t = (bob.value * 1.5 - i / 3) % 1;
+      canvas.drawCircle(Offset(x, y), r, _fill(base.withValues(alpha: 0.18 + 0.25 * sin(t * pi))));
+    }
+  }
+
+  /// Hearts that float up and down around Bimo.
+  void _hearts(Canvas canvas) {
+    for (final (i, (x, y, k, fill, outline)) in [
+      (84.0, 150.0, 1.1, const Color(0xFFF43F5E), const Color(0xFFBE123C)),
+      (328.0, 112.0, 0.8, const Color(0xFFF43F5E), const Color(0xFFBE123C)),
+      (338.0, 222.0, 0.6, const Color(0xFFFB7185), const Color(0xFFE11D48)),
+    ].indexed) {
+      final dy = sin(bob.value * 2 * pi + i * 2) * 6;
+      _heart(canvas, Offset(x, y + dy), k, fill, outline);
+    }
+  }
+
+  /// Yellow "ta-da" lines either side of Bimo, pulsing.
+  void _cheer(Canvas canvas) {
+    final paint = _stroke(const Color(0xFFFACC15).withValues(alpha: 0.6 + 0.4 * sin(bob.value * 4 * pi).abs()), 7);
+    for (final (a, b) in [
+      (const Offset(78, 120), const Offset(60, 102)),
+      (const Offset(70, 168), const Offset(46, 164)),
+      (const Offset(322, 120), const Offset(340, 102)),
+      (const Offset(330, 168), const Offset(354, 164)),
+    ]) {
+      canvas.drawLine(a, b, paint);
     }
   }
 

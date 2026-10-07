@@ -441,7 +441,13 @@ class QuizResultScreen extends StatelessWidget {
           Center(
             child: Mascot(
               size: 130,
-              mood: percent >= 80 ? MascotMood.happy : percent >= 50 ? MascotMood.idle : MascotMood.sad,
+              mood: percent == 100
+                  ? MascotMood.proud
+                  : percent >= 80
+                  ? MascotMood.happy
+                  : percent >= 50
+                  ? MascotMood.idle
+                  : MascotMood.oops,
               celebrateOnStart: percent >= 80,
             ),
           ),

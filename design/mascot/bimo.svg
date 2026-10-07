@@ -5,6 +5,19 @@
   group so it can be rigged and animated separately. Hidden parts
   (opacity 0) are alternative expressions to switch on in animations.
   Colours match BimColors / LearnStyle in lib/theme.
+
+  Expressions: show the listed parts (opacity 1) and hide the default ones
+  they replace (eye_left, eye_right, pupil_left, pupil_right, mouth_smile).
+    normal     (defaults)
+    happy      eyes_happy, mouth_open, sparkles           hide eyes, mouth_smile
+    sad        brows, mouth_sad, sweat                    hide mouth_smile
+    sleepy     eyes_sleepy, mouth_o, zzz                  hide eyes, mouth_smile
+    surprised  eyes_surprised, brows_up, mouth_wow, exclaim   hide eyes, mouth_smile
+    thinking   pupils_thinking, brows_thinking, mouth_hmm, think_dots   hide pupils, mouth_smile
+    wink       eye_wink, mouth_grin                       hide eye_left, mouth_smile
+    love       eyes_love, mouth_open, hearts              hide eyes, mouth_smile
+    proud      brows_up, mouth_proud, cheer               hide mouth_smile
+    oops       brows, mouth_wobbly, sweat                 hide mouth_smile
 -->
 <svg xmlns="http://www.w3.org/2000/svg" width="400" height="480" viewBox="0 0 400 480">
   <g id="bimo">
@@ -98,6 +111,61 @@
         </g>
         <path id="mouth_sad" d="M186 326 Q201 312 216 326" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round" opacity="0"/>
         <ellipse id="mouth_o" cx="201" cy="320" rx="8" ry="10" fill="#0F172A" opacity="0"/>
+
+        <!-- ===== More expressions (hidden). How to show each one is listed at the top. ===== -->
+
+        <!-- Surprised: big eyes with small pupils -->
+        <g id="eyes_surprised" opacity="0">
+          <ellipse cx="168" cy="274" rx="19" ry="24" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <circle cx="168" cy="277" r="7" fill="#0F172A"/>
+          <circle cx="171" cy="273" r="2.5" fill="#FFFFFF"/>
+          <ellipse cx="234" cy="274" rx="19" ry="24" fill="#FFFFFF" stroke="#0F172A" stroke-width="4"/>
+          <circle cx="234" cy="277" r="7" fill="#0F172A"/>
+          <circle cx="237" cy="273" r="2.5" fill="#FFFFFF"/>
+        </g>
+        <!-- Raised brows: surprised and proud -->
+        <g id="brows_up" opacity="0">
+          <path d="M150 240 Q168 228 186 238" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+          <path d="M216 238 Q234 228 252 240" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <ellipse id="mouth_wow" cx="201" cy="324" rx="11" ry="14" fill="#0F172A" opacity="0"/>
+
+        <!-- Thinking: pupils look up and to the side (replace pupil_left / pupil_right) -->
+        <g id="pupils_thinking" opacity="0">
+          <circle cx="177" cy="268" r="10" fill="#0F172A"/>
+          <circle cx="181" cy="263" r="3.5" fill="#FFFFFF"/>
+          <circle cx="243" cy="268" r="10" fill="#0F172A"/>
+          <circle cx="247" cy="263" r="3.5" fill="#FFFFFF"/>
+        </g>
+        <g id="brows_thinking" opacity="0">
+          <path d="M152 248 L182 247" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+          <path d="M218 240 Q234 228 250 236" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        </g>
+        <path id="mouth_hmm" d="M187 323 L215 316" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round" opacity="0"/>
+
+        <!-- Wink: left eye closed (replaces eye_left) and a cheeky grin -->
+        <path id="eye_wink" d="M152 282 Q168 262 184 282" fill="none" stroke="#0F172A" stroke-width="6" stroke-linecap="round" opacity="0"/>
+        <g id="mouth_grin" opacity="0">
+          <ellipse cx="210" cy="328" rx="7" ry="7" fill="#FB7185" stroke="#0F172A" stroke-width="3"/>
+          <path d="M180 312 Q201 336 222 312" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round"/>
+        </g>
+
+        <!-- Love: heart eyes (replace eye_left / eye_right) -->
+        <g id="eyes_love" opacity="0">
+          <path d="M168 292.0 C144.0 279.0 153.0 259.0 168 271.0 C183.0 259.0 192.0 279.0 168 292.0 Z" fill="#F43F5E" stroke="#BE123C" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="160" cy="270" rx="4" ry="3" fill="#FFFFFF" opacity="0.8"/>
+          <path d="M234 292.0 C210.0 279.0 219.0 259.0 234 271.0 C249.0 259.0 258.0 279.0 234 292.0 Z" fill="#F43F5E" stroke="#BE123C" stroke-width="3" stroke-linejoin="round"/>
+          <ellipse cx="226" cy="270" rx="4" ry="3" fill="#FFFFFF" opacity="0.8"/>
+        </g>
+
+        <!-- Proud: a big smile with teeth (with brows_up) -->
+        <g id="mouth_proud" opacity="0">
+          <path d="M176 310 Q201 350 226 310 Z" fill="#0F172A" stroke="#0F172A" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M181 313 L221 313 L217 321 L185 321 Z" fill="#FFFFFF"/>
+        </g>
+
+        <!-- Oops: a wobbly smile (with the worried brows and sweat) — gentle "try again" -->
+        <path id="mouth_wobbly" d="M184 322 Q192 313 201 319 Q210 325 218 316" fill="none" stroke="#0F172A" stroke-width="5" stroke-linecap="round" opacity="0"/>
       </g>
     </g>
 
@@ -114,6 +182,26 @@
     </g>
     <g id="sweat" opacity="0">
       <path d="M276 222 Q264 246 276 254 Q288 246 276 222 Z" fill="#7DD3FC" stroke="#0EA5E9" stroke-width="3"/>
+    </g>
+    <g id="hearts" opacity="0">
+      <path d="M84 165.4 C57.599999999999994 151.1 67.5 129.1 84 142.3 C100.5 129.1 110.4 151.1 84 165.4 Z" fill="#F43F5E" stroke="#BE123C" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M328 123.2 C308.8 112.8 316.0 96.8 328 106.4 C340.0 96.8 347.2 112.8 328 123.2 Z" fill="#F43F5E" stroke="#BE123C" stroke-width="3" stroke-linejoin="round"/>
+      <path d="M338 230.4 C323.6 222.6 329.0 210.6 338 217.8 C347.0 210.6 352.4 222.6 338 230.4 Z" fill="#FB7185" stroke="#E11D48" stroke-width="3" stroke-linejoin="round"/>
+    </g>
+    <g id="think_dots" opacity="0" fill="#0F172A" fill-opacity="0.3">
+      <circle cx="306" cy="150" r="7"/>
+      <circle cx="324" cy="122" r="10"/>
+      <circle cx="346" cy="88" r="14"/>
+    </g>
+    <g id="cheer" opacity="0" stroke="#FACC15" stroke-width="7" stroke-linecap="round">
+      <path d="M78 120 L60 102"/>
+      <path d="M70 168 L46 164"/>
+      <path d="M322 120 L340 102"/>
+      <path d="M330 168 L354 164"/>
+    </g>
+    <g id="exclaim" opacity="0">
+      <rect x="318" y="80" width="14" height="44" rx="7" fill="#8B5CF6"/>
+      <circle cx="325" cy="140" r="8" fill="#8B5CF6"/>
     </g>
   </g>
 </svg>

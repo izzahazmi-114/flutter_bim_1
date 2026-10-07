@@ -203,7 +203,11 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
     setState(() => card.faceUp = true);
     final first = _first;
     if (first == null) {
-      _first = i;
+      // Looking for its pair.
+      setState(() {
+        _first = i;
+        _mood = MascotMood.thinking;
+      });
       return;
     }
     _first = null;
@@ -224,7 +228,7 @@ class _MemoryMatchScreenState extends State<MemoryMatchScreen> {
       setState(() {
         _checking = true;
         _combo = 0;
-        _mood = MascotMood.idle;
+        _mood = MascotMood.oops;
       });
       // Shake once both are face up, then turn them back over.
       Timer(const Duration(milliseconds: 380), () {

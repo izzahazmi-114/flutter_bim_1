@@ -13,6 +13,7 @@ import '../services/sign_repository.dart';
 import '../services/speed_run_words.dart';
 import '../services/user_data.dart';
 import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
 import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
@@ -198,48 +199,24 @@ class _SignHangmanScreenState extends State<SignHangmanScreen> {
 
   Widget _intro(BuildContext context) {
     final theme = Theme.of(context);
-    final best = UserData.instance.hangmanBestScore;
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
       children: [
-        Container(
-          height: 230,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              colors: [_sky1, _sky2],
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-            ),
-            borderRadius: BorderRadius.circular(28),
+        const GameHero(
+          colors: [_sky1, _sky2],
+          title: 'Sign Hangman',
+          tagline: 'Fingerspell letters to guess the word — save Bimo\'s balloons!',
+          art: SizedBox(
+            height: 170,
+            child: _BalloonScene(left: HangmanGame.balloons, mood: MascotMood.happy),
           ),
-          child: const _BalloonScene(left: HangmanGame.balloons, mood: MascotMood.happy),
         ),
-        const SizedBox(height: 16),
-        for (final (emoji, text) in [
-          ('🔤', 'Guess the hidden Malay word, letter by letter'),
-          ('✋', 'Fingerspell a letter to the camera to guess it'),
-          ('🎈', 'Each wrong letter pops one of Bimo\'s ${HangmanGame.balloons} balloons'),
-          ('💡', 'The clue tells you what the word means'),
-        ])
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Row(
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 22)),
-                const SizedBox(width: 12),
-                Expanded(child: Text(text, style: theme.textTheme.bodyLarge)),
-              ],
-            ),
-          ),
-        if (best > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(
-              '🏆 Best score: $best',
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
-            ),
-          ),
+        const SizedBox(height: 14),
+        const GameHowTo(
+          color: _sky2,
+          steps: [('💡', 'Read the clue'), ('✋', 'Fingerspell a letter'), ('🎈', 'Wrong letters pop a balloon')],
+        ),
+        GameBest(UserData.instance.hangmanBestScore),
         const SizedBox(height: 16),
         GlowButton(
           colors: const [Color(0xFF0EA5E9), Color(0xFF8B5CF6)],
@@ -310,7 +287,7 @@ class _SignHangmanScreenState extends State<SignHangmanScreen> {
         Expanded(
           child: _BalloonScene(
             left: game.balloonsLeft,
-            mood: game.balloonsLeft <= 2 ? MascotMood.sad : MascotMood.idle,
+            mood: game.balloonsLeft <= 2 ? MascotMood.oops : MascotMood.thinking,
             bimo: _bimo,
           ),
         ),
@@ -356,7 +333,7 @@ class _SignHangmanScreenState extends State<SignHangmanScreen> {
           padding: const EdgeInsets.all(14),
           children: [
             Center(
-              child: Mascot(size: 84, controller: _bimo, mood: solved ? MascotMood.happy : MascotMood.sad),
+              child: Mascot(size: 84, controller: _bimo, mood: solved ? MascotMood.proud : MascotMood.oops),
             ),
             Text(
               solved
@@ -416,52 +393,30 @@ class _SignHangmanScreenState extends State<SignHangmanScreen> {
 
   Widget _results(BuildContext context) {
     final game = _game!;
+    final total = game.words.length;
     final good = game.solvedCount >= 4;
     return Stack(
       children: [
         ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
-            Container(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [_sky1, _sky2],
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                ),
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Column(
-                children: [
-                  Mascot(
-                    size: 110,
-                    mood: game.solvedCount == 0 ? MascotMood.sad : MascotMood.happy,
-                    celebrateOnStart: good,
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    game.solvedCount == game.words.length
-                        ? 'Perfect! Every word guessed 🎉'
-                        : good
-                        ? 'Hebat! Great guessing!'
-                        : game.solvedCount == 0
-                        ? 'Tricky words! Try again'
-                        : 'Nice — keep practising!',
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${game.score}',
-                    style: const TextStyle(color: Colors.white, fontSize: 52, fontWeight: FontWeight.w900),
-                  ),
-                  Text(
-                    'points · ${game.solvedCount} of ${game.words.length} words',
-                    style: TextStyle(color: Colors.white.withValues(alpha: 0.9)),
-                  ),
-                ],
-              ),
+            GameResultHeader(
+              colors: const [_sky1, _sky2],
+              headline: game.solvedCount == total
+                  ? 'Perfect! Every word guessed 🎉'
+                  : good
+                  ? 'Hebat! Great guessing!'
+                  : game.solvedCount == 0
+                  ? 'Tricky words! Try again'
+                  : 'Nice — keep practising!',
+              score: game.score,
+              happy: game.solvedCount > 0,
+              celebrate: good,
+              stats: [
+                GameStat(emoji: '🔤', value: '${game.solvedCount}/$total', label: 'words'),
+                GameStat(emoji: '🎯', value: '${(game.solvedCount * 100 / total).round()}%', label: 'guessed'),
+                GameStat(emoji: '🏆', value: '${UserData.instance.hangmanBestScore}', label: 'best'),
+              ],
             ),
             XpChip(UserData.hangmanXp(game.solvedCount)),
             if (_newBest)
@@ -475,7 +430,7 @@ class _SignHangmanScreenState extends State<SignHangmanScreen> {
                 ),
               ),
             const SizedBox(height: 12),
-            for (var i = 0; i < game.words.length; i++)
+            for (var i = 0; i < total; i++)
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(game.words[i].word, style: const TextStyle(fontWeight: FontWeight.w800, letterSpacing: 1)),
@@ -518,16 +473,15 @@ class _Hud extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const style = TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 14);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 0),
+      padding: const EdgeInsets.fromLTRB(10, 8, 4, 0),
       child: Row(
         children: [
-          Text('Word ${game.index + 1} / ${game.words.length}', style: style),
-          const SizedBox(width: 14),
-          Text('🎈 ${game.balloonsLeft}', style: style),
-          const SizedBox(width: 14),
-          Text('⭐ ${game.score}', style: style),
+          HudPill.text('${game.index + 1}/${game.words.length}', onDark: true),
+          const SizedBox(width: 6),
+          HudPill.text('🎈 ${game.balloonsLeft}', onDark: true),
+          const SizedBox(width: 6),
+          HudPill.text('⭐ ${game.score}', onDark: true),
           const Spacer(),
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: Colors.white, visualDensity: VisualDensity.compact),
