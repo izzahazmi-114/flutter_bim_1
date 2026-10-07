@@ -1,10 +1,17 @@
 import 'package:bim_app/models/sign.dart';
 import 'package:bim_app/models/sign_mode.dart';
+import 'package:bim_app/services/app_settings.dart';
 import 'package:bim_app/services/user_data.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  // UserData reads the daily goal when XP is earned.
+  setUpAll(() async {
+    SharedPreferences.setMockInitialValues({});
+    await AppSettings.instance.init(await SharedPreferences.getInstance());
+  });
+
   test('merge keeps the most of both, clear empties everything', () async {
     SharedPreferences.setMockInitialValues({
       'favorites': ['alphabet:A'],

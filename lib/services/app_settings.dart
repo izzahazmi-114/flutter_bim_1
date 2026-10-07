@@ -31,6 +31,22 @@ class AppSettings extends ChangeNotifier {
   bool get saveHistory => _prefs.getBool('saveHistory') ?? true;
   set saveHistory(bool v) => _set(() => _prefs.setBool('saveHistory', v));
 
+  /// XP to earn each day: 0 (off), or one of [dailyGoals].
+  int get dailyGoal => _prefs.getInt('dailyGoal') ?? 30;
+  set dailyGoal(int v) => _set(() => _prefs.setInt('dailyGoal', v));
+
+  static const dailyGoals = {10: 'Casual', 30: 'Regular', 50: 'Serious', 100: 'Intense'};
+
+  /// Daily practice reminder (see Reminders).
+  bool get reminders => _prefs.getBool('reminders') ?? false;
+  set reminders(bool v) => _set(() => _prefs.setBool('reminders', v));
+
+  /// Reminder time of day, in minutes after midnight (default 7pm).
+  int get reminderMinutes => _prefs.getInt('reminderMinutes') ?? 19 * 60;
+  set reminderMinutes(int v) => _set(() => _prefs.setInt('reminderMinutes', v));
+
+  TimeOfDay get reminderTime => TimeOfDay(hour: reminderMinutes ~/ 60, minute: reminderMinutes % 60);
+
   void _set(Future<bool> Function() write) {
     write();
     notifyListeners();

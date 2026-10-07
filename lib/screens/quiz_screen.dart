@@ -16,11 +16,12 @@ import '../widgets/recognition_camera.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
-enum QuizType { picture, camera }
+/// [review] asks the signs due in the review schedule, as picture questions.
+enum QuizType { picture, camera, review }
 
 class QuizScreen extends StatefulWidget {
-  /// [mode] null = all categories (picture quiz only).
-  const QuizScreen({super.key, required this.type, this.mode}) : assert(type == QuizType.picture || mode != null);
+  /// [mode] null = all categories (not for the camera quiz).
+  const QuizScreen({super.key, required this.type, this.mode}) : assert(type != QuizType.camera || mode != null);
 
   final QuizType type;
   final SignMode? mode;
@@ -40,6 +41,10 @@ class _QuizScreenState extends State<QuizScreen> {
   List<Sign> _questions = [];
   final _results = <bool>[];
   int _index = 0;
+  bool _loaded = false;
+
+  /// Review: signs missed this session, asked once more at the end.
+  final _retried = <String>{};
 
   RecognitionCubit? _camera;
   bool _cameraSolved = false;
@@ -53,6 +58,15 @@ class _QuizScreenState extends State<QuizScreen> {
 
   Future<void> _load() async {
     final all = await SignRepository.instance.all();
+    if (widget.type == QuizType.review) {
+      final due = UserData.instance.dueForReview(all);
+      setState(() {
+        _pool = all;
+        _questions = due.take(UserData.reviewSessionSize).toList();
+        _loaded = true;
+      });
+      return;
+    }
     final pool = [
       for (final s in all)
         if ((widget.mode == null || s.mode == widget.mode) &&
@@ -72,12 +86,18 @@ class _QuizScreenState extends State<QuizScreen> {
     setState(() {
       _pool = pool;
       _questions = questions.take(min(n, questions.length)).toList();
+      _loaded = true;
     });
   }
 
   Sign get _current => _questions[_index];
 
   void _answer(bool correct) {
+    UserData.instance.recordAnswer(_current, correct: correct);
+    if (widget.type == QuizType.review && !correct && _retried.add(_current.key)) {
+      // Ending on a right answer helps it stick.
+      _questions.add(_current);
+    }
     _results.add(correct);
     if (_results.length == _questions.length) {
       _finish();
@@ -104,8 +124,11 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   void _finish() {
-    final percent = (_results.where((r) => r).length * 100 / _results.length).round();
-    final newBest = UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
+    final correct = _results.where((r) => r).length;
+    final percent = (correct * 100 / _results.length).round();
+    final review = widget.type == QuizType.review;
+    if (review) UserData.instance.recordReview(correct: correct);
+    final newBest = !review && UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
     Sfx.play(percent >= 50 ? Sound.complete : Sound.wrong);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -128,11 +151,17 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = widget.type == QuizType.picture ? 'Picture quiz' : 'Camera quiz';
+    final title = switch (widget.type) {
+      QuizType.picture => 'Picture quiz · ${widget.mode?.title ?? 'All'}',
+      QuizType.camera => 'Camera quiz · ${widget.mode!.title}',
+      QuizType.review => 'Review',
+    };
     return Scaffold(
-      appBar: AppBar(title: Text('$title · ${widget.mode?.title ?? 'All'}')),
-      body: _questions.isEmpty
+      appBar: AppBar(title: Text(title)),
+      body: !_loaded
           ? const Center(child: CircularProgressIndicator())
+          : _questions.isEmpty
+          ? const _NothingToAsk()
           : Column(
               children: [
                 Padding(
@@ -151,7 +180,7 @@ class _QuizScreenState extends State<QuizScreen> {
                   ),
                 ),
                 Expanded(
-                  child: widget.type == QuizType.picture
+                  child: widget.type != QuizType.camera
                       ? _PictureQuestion(
                           key: ValueKey(_index),
                           sign: _current,
@@ -170,7 +199,7 @@ class _QuizScreenState extends State<QuizScreen> {
   List<Sign> _optionsFor(Sign sign) {
     final wrong = _pool.where((s) => s.mode == sign.mode && s.key != sign.key).toList()
       ..shuffle(Random(sign.key.hashCode + _index));
-    return [sign, ...wrong.take(3)]..shuffle(Random(sign.key.hashCode));
+    return [sign, ...wrong.take(3)]..shuffle(Random(sign.key.hashCode + _index));
   }
 
   Widget _buildCameraQuestion(BuildContext context) {
@@ -254,6 +283,34 @@ class _QuizScreenState extends State<QuizScreen> {
                 );
               },
             ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Review with nothing due (e.g. finished on another phone meanwhile).
+class _NothingToAsk extends StatelessWidget {
+  const _NothingToAsk();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Mascot(size: 120),
+            const SizedBox(height: 12),
+            Text('All caught up!', style: theme.textTheme.titleLarge),
+            const SizedBox(height: 4),
+            const Text('Nothing to review right now. Learn new signs and they\'ll come back here.',
+                textAlign: TextAlign.center),
+            const SizedBox(height: 16),
+            FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
           ],
         ),
       ),
@@ -405,7 +462,7 @@ class QuizResultScreen extends StatelessWidget {
             child: Text('$percent%', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold)),
           ),
           Center(child: Text('$correct of ${results.length} correct', style: theme.textTheme.titleMedium)),
-          XpChip(UserData.quizXp(percent)),
+          XpChip(type == QuizType.review ? UserData.reviewXp(correct) : UserData.quizXp(percent)),
           if (newBest)
             const Padding(
               padding: EdgeInsets.only(top: 8),
@@ -431,14 +488,15 @@ class QuizResultScreen extends StatelessWidget {
               ),
             ),
           const SizedBox(height: 16),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pushReplacement(
-              MaterialPageRoute(
-                builder: (_) => QuizScreen(type: type, mode: mode),
+          if (type != QuizType.review)
+            FilledButton(
+              onPressed: () => Navigator.of(context).pushReplacement(
+                MaterialPageRoute(
+                  builder: (_) => QuizScreen(type: type, mode: mode),
+                ),
               ),
+              child: const Text('Try again'),
             ),
-            child: const Text('Try again'),
-          ),
           TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
         ],
       ),

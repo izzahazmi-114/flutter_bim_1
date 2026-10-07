@@ -1,6 +1,7 @@
 import 'package:bim_app/models/achievement.dart';
 import 'package:bim_app/models/sign_mode.dart';
 import 'package:bim_app/screens/achievements_screen.dart';
+import 'package:bim_app/services/app_settings.dart';
 import 'package:bim_app/services/sign_repository.dart';
 import 'package:bim_app/services/user_data.dart';
 import 'package:flutter/material.dart';
@@ -10,7 +11,9 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   setUp(() async {
     SharedPreferences.setMockInitialValues({});
-    await UserData.instance.init(await SharedPreferences.getInstance());
+    final prefs = await SharedPreferences.getInstance();
+    await AppSettings.instance.init(prefs);
+    await UserData.instance.init(prefs);
   });
 
   Achievement byId(List<Achievement> all, String id) => all.firstWhere((a) => a.id == id);

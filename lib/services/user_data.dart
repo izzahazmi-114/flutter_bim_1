@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/sign.dart';
+import 'app_settings.dart';
 
 class HistoryEntry {
   const HistoryEntry({required this.signKey, required this.confidence, required this.time});
@@ -20,6 +21,25 @@ class HistoryEntry {
   final DateTime time;
 
   Map<String, dynamic> toJson() => {'sign': signKey, 'conf': confidence, 't': time.millisecondsSinceEpoch};
+}
+
+/// Where a sign is in the review schedule (see [UserData.recordAnswer]).
+class ReviewState {
+  const ReviewState({required this.box, required this.due, required this.time});
+
+  factory ReviewState.fromJson(Map<String, dynamic> j) =>
+      ReviewState(box: (j['b'] as num).toInt(), due: j['d'] as String, time: (j['t'] as num).toInt());
+
+  /// 0 = just missed, up to [UserData.reviewDays].length - 1 = well known.
+  final int box;
+
+  /// Local day it should be reviewed ("2026-10-08").
+  final String due;
+
+  /// When it was last answered (ms), so the newest wins when syncing.
+  final int time;
+
+  Map<String, dynamic> toJson() => {'b': box, 'd': due, 't': time};
 }
 
 /// Favorites, recognition history, learning progress and quiz scores.
@@ -40,6 +60,8 @@ class UserData extends ChangeNotifier {
   late Map<String, int> _stats;
   late Set<String> _recognized;
   late Map<String, int> _xpDays;
+  late Map<String, ReviewState> _reviews;
+  late Set<String> _goalDays;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -56,6 +78,10 @@ class UserData extends ChangeNotifier {
     _recognized = (prefs.getStringList('recognized') ?? []).toSet();
     _xpDays = (jsonDecode(prefs.getString('xpDays') ?? '{}') as Map<String, dynamic>)
         .map((k, v) => MapEntry(k, v as int));
+    _reviews = (jsonDecode(prefs.getString('reviews') ?? '{}') as Map<String, dynamic>)
+        .map((k, v) => MapEntry(k, ReviewState.fromJson(v as Map<String, dynamic>)));
+    _goalDays = (prefs.getStringList('goalDays') ?? []).toSet();
+    _scheduleUnreviewed();
   }
 
   // ---- Favorites -----------------------------------------------------------
@@ -79,8 +105,111 @@ class UserData extends ChangeNotifier {
     if (_learned.add(s.key)) {
       _addXp(xpLearnSign, save: false);
       _prefs.setStringList('learned', _learned.toList());
+      // First review tomorrow, as if answered right once.
+      if (!_reviews.containsKey(s.key)) _setReview(s.key, 1);
       notifyListeners();
     }
+  }
+
+  // ---- Review (spaced repetition) -------------------------------------------
+  // Every learned or missed sign has a box. A right answer moves it up a box
+  // and the gap until it comes back grows: 1, 3, 7, 14, then 30 days. A wrong
+  // answer sends it back to box 0, due again today.
+
+  /// Days until the next review, by box.
+  static const reviewDays = [0, 1, 3, 7, 14, 30];
+
+  /// Most signs in one review session.
+  static const reviewSessionSize = 10;
+
+  /// 2 per right answer, plus 5 for finishing: 5–25.
+  static int reviewXp(int correct) => 5 + 2 * correct;
+
+  ReviewState? reviewOf(Sign s) => _reviews[s.key];
+
+  /// Signs from [all] due today, the most often missed and most overdue first.
+  /// Only signs with a picture: a review question shows the sign and asks
+  /// for its meaning, and a text card would give the answer away.
+  List<Sign> dueForReview(List<Sign> all) {
+    final today = _dayKey(_today());
+    final due = [
+      for (final s in all)
+        if (_reviews[s.key] case final r? when s.hasPicture && r.due.compareTo(today) <= 0) s,
+    ];
+    due.sort((a, b) {
+      final ra = _reviews[a.key]!, rb = _reviews[b.key]!;
+      return ra.box != rb.box ? ra.box.compareTo(rb.box) : ra.due.compareTo(rb.due);
+    });
+    return due;
+  }
+
+  /// Earliest day anything in [all] is due after today, for "next review in 3 days".
+  DateTime? nextReview(List<Sign> all) {
+    final today = _dayKey(_today());
+    String? next;
+    for (final s in all.where((s) => s.hasPicture)) {
+      final d = _reviews[s.key]?.due;
+      if (d != null && d.compareTo(today) > 0 && (next == null || d.compareTo(next) < 0)) next = d;
+    }
+    return next == null ? null : DateTime.parse(next);
+  }
+
+  /// Signs in the top box (answered right at 1, 3, 7 and 14 days).
+  int masteredCount(List<Sign> all) =>
+      all.where((s) => (_reviews[s.key]?.box ?? 0) == reviewDays.length - 1).length;
+
+  /// Updates the schedule after a question about [s] in a quiz or review.
+  /// A right answer only counts once the sign is due, so a quiz just after
+  /// learning doesn't skip the reviews.
+  void recordAnswer(Sign s, {required bool correct}) {
+    final r = _reviews[s.key];
+    if (!correct) {
+      _setReview(s.key, 0);
+    } else if (r == null) {
+      _setReview(s.key, 1);
+    } else if (r.due.compareTo(_dayKey(_today())) <= 0) {
+      _setReview(s.key, min(r.box + 1, reviewDays.length - 1));
+    } else {
+      return;
+    }
+    notifyListeners();
+  }
+
+  /// Saves a finished review session.
+  void recordReview({required int correct}) {
+    recordActivity();
+    _addXp(reviewXp(correct), save: false);
+    _bumpStat('reviews');
+  }
+
+  void _setReview(String key, int box) {
+    final t = _today();
+    _reviews[key] = ReviewState(
+      box: box,
+      due: _dayKey(DateTime(t.year, t.month, t.day + reviewDays[box])),
+      time: DateTime.now().millisecondsSinceEpoch,
+    );
+    _saveReviews();
+  }
+
+  void _saveReviews() => _prefs.setString('reviews', jsonEncode(_reviews.map((k, v) => MapEntry(k, v.toJson()))));
+
+  /// Gives learned signs without a schedule (learned before reviews existed,
+  /// or on another phone) a first review, spread over the coming days so a
+  /// big backlog doesn't land all at once.
+  void _scheduleUnreviewed() {
+    final missing = _learned.where((k) => !_reviews.containsKey(k)).toList()..sort();
+    if (missing.isEmpty) return;
+    final t = _today();
+    for (var i = 0; i < missing.length; i++) {
+      _reviews[missing[i]] = ReviewState(
+        box: 1,
+        due: _dayKey(DateTime(t.year, t.month, t.day + i ~/ reviewSessionSize)),
+        // Oldest possible, so a schedule from the account always wins.
+        time: 0,
+      );
+    }
+    _saveReviews();
   }
 
   // ---- History -------------------------------------------------------------
@@ -248,6 +377,27 @@ class UserData extends ChangeNotifier {
     return best;
   }
 
+  // ---- Sign Hangman ----------------------------------------------------------
+  /// 4 XP per word guessed.
+  static int hangmanXp(int solved) => 4 * solved;
+
+  int get hangmanBestScore => _bestScores['hangman:score'] ?? 0;
+
+  /// Saves a finished round and returns true if it is a new best score.
+  bool recordHangman({required int score, required int solved}) {
+    recordActivity();
+    _addXp(hangmanXp(solved), save: false);
+    _bumpStat('hangmanGames', save: false);
+    _stats['hangmanWords'] = stat('hangmanWords') + solved;
+    final best = score > hangmanBestScore;
+    if (best) {
+      _bestScores['hangman:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
   // ---- Friend Duel -----------------------------------------------------------
   /// 5 for finishing, plus 1 per right answer.
   static int duelXp(int correct) => 5 + correct;
@@ -380,8 +530,29 @@ class UserData extends ChangeNotifier {
     final day = _dayKey(_today());
     _xpDays[day] = (_xpDays[day] ?? 0) + xp;
     _prefs.setString('xpDays', jsonEncode(_xpDays));
+    final goal = AppSettings.instance.dailyGoal;
+    if (goal > 0 && _xpDays[day]! >= goal && _goalDays.add(day)) {
+      _prefs.setStringList('goalDays', _goalDays.toList());
+      _goalJustReached = true;
+    }
     if (save) notifyListeners();
   }
+
+  // ---- Daily goal --------------------------------------------------------------
+  // Earn AppSettings.dailyGoal XP in a day. Days it was reached are kept
+  // for the "Goal Getter" badge.
+
+  bool get goalReachedToday => _goalDays.contains(_dayKey(_today()));
+
+  /// Days the daily goal was reached.
+  int get goalDaysCount => _goalDays.length;
+
+  bool _goalJustReached = false;
+
+  /// The goal was just reached and hasn't been celebrated yet.
+  bool get goalPending => _goalJustReached;
+
+  void takeGoal() => _goalJustReached = false;
 
   // ---- Streak --------------------------------------------------------------
   // A day counts when the user learns: opens a lesson, practises, gets a sign
@@ -464,6 +635,8 @@ class UserData extends ChangeNotifier {
     'stats': _stats,
     'recognized': _recognized.toList(),
     'xpDays': _xpDays,
+    'reviews': _reviews.map((k, v) => MapEntry(k, v.toJson())),
+    'goalDays': _goalDays.toList(),
   };
 
   /// Combines [json] with what is on the phone, keeping the most of both:
@@ -482,6 +655,13 @@ class UserData extends ChangeNotifier {
     keepMax(_bestScores, ints('bestScores'));
     keepMax(_stats, ints('stats'));
     keepMax(_xpDays, ints('xpDays'));
+    _goalDays.addAll(strings('goalDays'));
+    // Per sign, the most recently answered schedule wins.
+    ((json['reviews'] as Map?) ?? const {}).forEach((k, v) {
+      final r = ReviewState.fromJson((v as Map).cast<String, dynamic>());
+      if (r.time > (_reviews[k]?.time ?? -1)) _reviews[k as String] = r;
+    });
+    _scheduleUnreviewed();
 
     final seen = {for (final e in _history) '${e.signKey}@${e.time.millisecondsSinceEpoch}'};
     for (final j in (json['history'] as List?) ?? const []) {
@@ -503,6 +683,9 @@ class UserData extends ChangeNotifier {
     _stats.clear();
     _recognized.clear();
     _xpDays.clear();
+    _reviews.clear();
+    _goalDays.clear();
+    _goalJustReached = false;
     _prefs.remove('countedDuels');
     _saveAll();
   }
@@ -516,7 +699,9 @@ class UserData extends ChangeNotifier {
       ..setStringList('activeDays', _activeDays.toList())
       ..setString('stats', jsonEncode(_stats))
       ..setStringList('recognized', _recognized.toList())
-      ..setString('xpDays', jsonEncode(_xpDays));
+      ..setString('xpDays', jsonEncode(_xpDays))
+      ..setStringList('goalDays', _goalDays.toList());
+    _saveReviews();
     notifyListeners();
   }
 }

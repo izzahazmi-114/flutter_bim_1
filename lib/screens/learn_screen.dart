@@ -18,6 +18,7 @@ import 'memory_match_screen.dart';
 import 'quiz_screen.dart';
 import 'sign_defender_screen.dart';
 import 'sign_detail_screen.dart';
+import 'sign_hangman_screen.dart';
 import 'speed_run_screen.dart';
 import 'topics_screen.dart';
 import 'true_false_screen.dart';
@@ -49,6 +50,10 @@ class LearnScreen extends StatelessWidget {
                     const SizedBox(height: 16),
                     const StreakCard(),
                     const SizedBox(height: 12),
+                    if (data.learned.isNotEmpty) ...[
+                      _ReviewCard(all: all),
+                      const SizedBox(height: 12),
+                    ],
                     const _LeaderboardCard(),
                     const SizedBox(height: 16),
                     if (all.isNotEmpty) _SignOfTheDay(sign: _signOfTheDay(all)),
@@ -96,6 +101,8 @@ class LearnScreen extends StatelessWidget {
                     const _TrueFalseCard(),
                     const SizedBox(height: 12),
                     const _DefenderCard(),
+                    const SizedBox(height: 12),
+                    const _HangmanCard(),
                     const SizedBox(height: 12),
                     const _BimoSaysCard(),
                     const SizedBox(height: 12),
@@ -716,6 +723,71 @@ class _DefenderCard extends StatelessWidget {
   }
 }
 
+/// Opens [SignHangmanScreen].
+class _HangmanCard extends StatelessWidget {
+  const _HangmanCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final best = UserData.instance.hangmanBestScore;
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF38BDF8), Color(0xFFA78BFA)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const SignHangmanScreen())),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Text('🎈', style: TextStyle(fontSize: 32)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Sign Hangman',
+                        style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Guess the word by fingerspelling letters',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                if (best > 0)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.25),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      'Best $best',
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 12),
+                    ),
+                  )
+                else
+                  const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Opens [TrueFalseScreen].
 class _TrueFalseCard extends StatelessWidget {
   const _TrueFalseCard();
@@ -823,6 +895,104 @@ class _MemoryCard extends StatelessWidget {
                   ),
                 ),
                 const Icon(Icons.chevron_right_rounded, color: Colors.white),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Signs due in the review schedule; opens a review session.
+class _ReviewCard extends StatelessWidget {
+  const _ReviewCard({required this.all});
+
+  final List<Sign> all;
+
+  @override
+  Widget build(BuildContext context) {
+    final data = UserData.instance;
+    final due = data.dueForReview(all).length;
+    final mastered = data.masteredCount(all);
+    final masteredText = mastered > 0 ? ' · $mastered mastered' : '';
+    if (due == 0) {
+      final next = data.nextReview(all);
+      final days = next?.difference(DateUtils.dateOnly(DateTime.now())).inDays;
+      return ShadCard(
+        padding: const EdgeInsets.all(16),
+        shadows: const [],
+        child: Row(
+          children: [
+            const Text('🧠', style: TextStyle(fontSize: 28)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Review: all caught up ✓', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+                  const SizedBox(height: 2),
+                  Text(
+                    days == null
+                        ? 'Signs you learn come back here to keep them fresh'
+                        : 'Next review ${days == 1 ? 'tomorrow' : 'in $days days'}$masteredText',
+                    style: ShadTheme.of(context).textTheme.muted,
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Material(
+      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      clipBehavior: Clip.antiAlias,
+      child: Ink(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [Color(0xFF0EA5E9), Color(0xFF14B8A6)],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: InkWell(
+          onTap: () => Navigator.of(
+            context,
+          ).push(MaterialPageRoute(builder: (_) => const QuizScreen(type: QuizType.review))),
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Row(
+              children: [
+                const Text('🧠', style: TextStyle(fontSize: 32)),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '$due sign${due == 1 ? '' : 's'} to review',
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        'Quick check before you forget them$masteredText',
+                        style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                      ),
+                    ],
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.25),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: const Text(
+                    'Review',
+                    style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13),
+                  ),
+                ),
               ],
             ),
           ),

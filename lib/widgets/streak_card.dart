@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
+import '../services/app_settings.dart';
 import '../services/user_data.dart';
 import 'mascot.dart';
 
-/// Daily streak: flame + count, a message, and the last 7 days as dots.
-/// Rebuild it inside a listener on [UserData].
+/// Daily streak: flame + count, a message, the last 7 days as dots and
+/// today's XP towards the daily goal. Rebuild it inside a listener on [UserData].
 class StreakCard extends StatelessWidget {
   const StreakCard({super.key});
 
@@ -81,10 +82,94 @@ class StreakCard extends StatelessWidget {
                 ),
             ],
           ),
+          ListenableBuilder(
+            listenable: AppSettings.instance,
+            builder: (context, _) =>
+                AppSettings.instance.dailyGoal > 0 ? const _DailyGoal() : const SizedBox.shrink(),
+          ),
         ],
       ),
     );
   }
+}
+
+/// "Daily goal 35 / 50 XP" with a bar; tap to change the goal.
+class _DailyGoal extends StatelessWidget {
+  const _DailyGoal();
+
+  static const _gold = Color(0xFFEAB308);
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final goal = AppSettings.instance.dailyGoal;
+    final xp = UserData.instance.xpToday;
+    final done = UserData.instance.goalReachedToday || xp >= goal;
+    return InkWell(
+      borderRadius: BorderRadius.circular(10),
+      onTap: () => showDailyGoalPicker(context),
+      child: Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(done ? '⭐ Daily goal reached!' : '⭐ Daily goal', style: const TextStyle(fontWeight: FontWeight.w700)),
+                const Spacer(),
+                Text('${xp.clamp(0, goal)} / $goal XP', style: theme.textTheme.bodySmall),
+                Icon(Icons.chevron_right_rounded, size: 18, color: theme.colorScheme.onSurfaceVariant),
+              ],
+            ),
+            const SizedBox(height: 6),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: LinearProgressIndicator(
+                value: done ? 1 : xp / goal,
+                minHeight: 8,
+                color: _gold,
+                backgroundColor: _gold.withValues(alpha: 0.2),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Bottom sheet to pick the daily XP goal (or turn it off).
+Future<void> showDailyGoalPicker(BuildContext context) async {
+  final settings = AppSettings.instance;
+  final picked = await showModalBottomSheet<int>(
+    context: context,
+    showDragHandle: true,
+    builder: (context) => SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text('Daily goal', style: Theme.of(context).textTheme.titleMedium),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(24, 4, 24, 8),
+            child: Text('How much XP do you want to earn each day?', textAlign: TextAlign.center),
+          ),
+          for (final MapEntry(key: xp, value: name) in AppSettings.dailyGoals.entries)
+            ListTile(
+              title: Text(name),
+              subtitle: Text('$xp XP a day'),
+              trailing: settings.dailyGoal == xp ? const Icon(Icons.check_rounded) : null,
+              onTap: () => Navigator.pop(context, xp),
+            ),
+          ListTile(
+            title: const Text('No goal'),
+            trailing: settings.dailyGoal == 0 ? const Icon(Icons.check_rounded) : null,
+            onTap: () => Navigator.pop(context, 0),
+          ),
+        ],
+      ),
+    ),
+  );
+  if (picked != null) settings.dailyGoal = picked;
 }
 
 class _Day extends StatelessWidget {

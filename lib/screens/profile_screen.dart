@@ -6,11 +6,13 @@ import '../models/sign.dart';
 import '../services/account.dart';
 import '../services/achievements.dart';
 import '../services/app_settings.dart';
+import '../services/reminders.dart';
 import '../services/sign_repository.dart';
 import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import '../widgets/streak_card.dart';
 import '../widgets/user_avatar.dart';
 import 'achievements_screen.dart';
 import 'admin/admin_screen.dart';
@@ -97,6 +99,33 @@ class ProfileScreen extends StatelessWidget {
             ),
             const Divider(),
             _Header('Settings', theme),
+            ListTile(
+              leading: const Icon(Icons.flag_outlined),
+              title: const Text('Daily goal'),
+              subtitle: Text(
+                settings.dailyGoal == 0
+                    ? 'Off'
+                    : '${AppSettings.dailyGoals[settings.dailyGoal] ?? 'Custom'} · ${settings.dailyGoal} XP a day',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => showDailyGoalPicker(context),
+            ),
+            if (Reminders.supported) ...[
+              SwitchListTile(
+                secondary: const Icon(Icons.notifications_outlined),
+                title: const Text('Practice reminder'),
+                subtitle: const Text('A daily nudge if you haven\'t practised yet'),
+                value: settings.reminders,
+                onChanged: (v) => _setReminders(context, v),
+              ),
+              if (settings.reminders)
+                ListTile(
+                  leading: const Icon(Icons.schedule_outlined),
+                  title: const Text('Reminder time'),
+                  trailing: Text(settings.reminderTime.format(context), style: theme.textTheme.titleMedium),
+                  onTap: () => _pickReminderTime(context),
+                ),
+            ],
             ListTile(
               leading: const Icon(Icons.dark_mode_outlined),
               title: const Text('Theme'),
@@ -192,6 +221,25 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Turns reminders on (after asking to notify) or off.
+Future<void> _setReminders(BuildContext context, bool on) async {
+  if (on && !await Reminders.instance.requestPermission()) {
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Notifications are off for BIM Sign. Turn them on in your phone\'s settings.')),
+      );
+    }
+    return;
+  }
+  AppSettings.instance.reminders = on;
+}
+
+Future<void> _pickReminderTime(BuildContext context) async {
+  final settings = AppSettings.instance;
+  final t = await showTimePicker(context: context, initialTime: settings.reminderTime, helpText: 'Remind me at');
+  if (t != null) settings.reminderMinutes = t.hour * 60 + t.minute;
 }
 
 Future<void> _confirmLogout(BuildContext context) async {

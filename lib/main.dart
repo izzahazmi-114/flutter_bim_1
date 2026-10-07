@@ -16,11 +16,13 @@ import 'services/achievements.dart';
 import 'services/crash_report.dart';
 import 'services/duel_watcher.dart';
 import 'services/progress_sync.dart';
+import 'services/reminders.dart';
 import 'services/sfx.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
 import 'theme/app_theme.dart';
 import 'widgets/duel_toast.dart';
+import 'widgets/mascot.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -36,6 +38,8 @@ Future<void> main() async {
   ProgressSync.instance.init(prefs);
   DuelWatcher.instance.init(prefs);
   runApp(const BimApp());
+  // After the first frame, so reminders can never slow down the app start.
+  WidgetsBinding.instance.addPostFrameCallback((_) => Reminders.instance.init());
 }
 
 class BimApp extends StatelessWidget {
@@ -88,23 +92,32 @@ class _HomeShellState extends State<HomeShell> {
     super.initState();
     _checkCrash();
     Achievements.instance.addListener(_showUnlocks);
+    UserData.instance.addListener(_showUnlocks);
     DuelWatcher.instance.addListener(_showDuelResults);
   }
 
   @override
   void dispose() {
     Achievements.instance.removeListener(_showUnlocks);
+    UserData.instance.removeListener(_showUnlocks);
     DuelWatcher.instance.removeListener(_showDuelResults);
     super.dispose();
   }
 
-  /// Celebrates new badges one at a time, on top of whatever screen is open.
+  /// Celebrates a reached daily goal, then new badges one at a time, on top
+  /// of whatever screen is open.
   Future<void> _showUnlocks() async {
     if (_showingBadge) return;
+    if (!UserData.instance.goalPending && Achievements.instance.pending == null) return;
     _showingBadge = true;
     // Let the action that unlocked it finish first (e.g. a quiz replacing
     // its route with the results), so the dialog lands on the new screen.
     await Future<void>.delayed(const Duration(milliseconds: 600));
+    if (UserData.instance.goalPending && mounted) {
+      UserData.instance.takeGoal();
+      Sfx.play(Sound.complete);
+      await _showGoalReached(context);
+    }
     while (true) {
       final unlock = Achievements.instance.pending;
       if (unlock == null || !mounted) break;
@@ -202,4 +215,35 @@ class _HomeShellState extends State<HomeShell> {
       ),
     );
   }
+}
+
+Future<void> _showGoalReached(BuildContext context) {
+  final data = UserData.instance;
+  return showDialog<void>(
+    context: context,
+    builder: (context) {
+      final theme = Theme.of(context);
+      return AlertDialog(
+        contentPadding: const EdgeInsets.fromLTRB(24, 28, 24, 8),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Mascot(size: 120, celebrateOnStart: true),
+            const SizedBox(height: 12),
+            Text('Daily goal reached! ⭐', style: theme.textTheme.headlineSmall, textAlign: TextAlign.center),
+            const SizedBox(height: 6),
+            Text(
+              '${data.xpToday} XP today.'
+              '${data.streak > 1 ? ' That\'s ${data.streak} days in a row 🔥' : ' Hebat!'}',
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+        actionsAlignment: MainAxisAlignment.center,
+        actions: [
+          FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Keep going')),
+        ],
+      );
+    },
+  );
 }

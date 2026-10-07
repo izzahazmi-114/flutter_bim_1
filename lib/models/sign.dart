@@ -80,6 +80,10 @@ class Sign {
   /// False for words added without a picture yet (shown as a text card).
   bool get hasImage => image.trim().isNotEmpty;
 
+  /// Has something to show besides the word itself: a photo, or a moving
+  /// figure (the recognisable words are the ones with a BIM-SIGN recording).
+  bool get hasPicture => hasImage || (mode == SignMode.word && recognizable);
+
   ImageProvider get imageProvider =>
       image.startsWith('assets/') ? AssetImage(image) : NetworkImage(SupabaseConfig.signImageUrl(image));
 

@@ -160,6 +160,25 @@ class Achievement {
         value: data.bestStreak,
       ),
       Achievement(
+        id: 'goal_getter',
+        title: 'Goal Getter',
+        emoji: '⭐',
+        color: const Color(0xFFEAB308),
+        describe: (n) => n == 1 ? 'Reach your daily goal' : 'Reach your daily goal on $n days',
+        targets: const [1, 7, 30, 100],
+        value: data.goalDaysCount,
+      ),
+      Achievement(
+        id: 'memory_master',
+        title: 'Memory Master',
+        emoji: '🧠',
+        color: const Color(0xFF0EA5E9),
+        // Mastered = answered right in reviews 1, 3, 7 and 14 days apart.
+        describe: (n) => 'Master $n signs in Review',
+        targets: _upTo(const [10, 50, 150], countWhere((s) => s.hasPicture)),
+        value: data.masteredCount(signs),
+      ),
+      Achievement(
         id: 'weekend',
         title: 'Weekend Warrior',
         emoji: '📅',
@@ -295,6 +314,15 @@ class Achievement {
         describe: (n) => 'Get $n right in one True or False round',
         targets: const [10, 25, 40],
         value: data.trueFalseBestCorrect,
+      ),
+      Achievement(
+        id: 'hangman',
+        title: 'Word Detective',
+        emoji: '🕵️',
+        color: const Color(0xFF0EA5E9),
+        describe: (n) => n == 1 ? 'Guess a word in Sign Hangman' : 'Guess $n words in Sign Hangman',
+        targets: const [1, 10, 50],
+        value: data.stat('hangmanWords'),
       ),
 
       // ---- Friends
