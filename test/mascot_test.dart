@@ -3,16 +3,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  testWidgets('Bimo draws every mood and plays one-shot animations', (tester) async {
+  testWidgets('every character draws every mood and plays one-shot animations', (tester) async {
     final controller = MascotController();
+    final kancil = MascotController();
     await tester.pumpWidget(MaterialApp(
       home: Scaffold(
-        body: Row(children: [
-          for (final mood in MascotMood.values) Mascot(mood: mood, size: 80),
+        body: Wrap(children: [
           Mascot(size: 80, controller: controller),
+          for (final character in MascotCharacter.values)
+            for (final mood in MascotMood.values) Mascot(character: character, mood: mood, size: 40),
+          Mascot(size: 80, character: MascotCharacter.kancil, controller: kancil),
         ]),
       ),
     ));
+    kancil.celebrate();
+    kancil.wave();
     controller.celebrate();
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

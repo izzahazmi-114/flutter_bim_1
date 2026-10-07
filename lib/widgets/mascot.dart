@@ -3,7 +3,19 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
-/// Bimo's facial expression. The design source is design/mascot/bimo.svg.
+/// Who is drawn. Design sources are in design/mascot/.
+enum MascotCharacter {
+  /// The app mascot: a friendly right hand (bimo.svg).
+  bimo,
+
+  /// Bimo's twin, the left hand: sporty and cheeky, the rival in Friend Duel (bima.svg).
+  bima,
+
+  /// Sang Kancil, the clever mousedeer: host of the puzzle games (kancil.svg).
+  kancil,
+}
+
+/// A mascot's facial expression; every character has all of them.
 enum MascotMood {
   idle,
   happy,
@@ -28,6 +40,12 @@ enum MascotMood {
   /// Worried brows, a wobbly smile and a sweat drop: a gentle "try again"
   /// for mistakes, kinder than [sad].
   oops,
+
+  /// A flame of determination: a challenge, a long streak (Bima's special).
+  firedUp,
+
+  /// A sly look and a light bulb: a hint (Kancil's special).
+  idea,
 }
 
 /// Plays one-shot animations on a [Mascot], e.g. `controller.celebrate()`.
@@ -37,27 +55,30 @@ class MascotController {
   /// Jumps twice, waves and sparkles.
   void celebrate() => _state?._play(_state!._celebrate);
 
-  /// Waves the thumb.
+  /// Waves the thumb (Kancil wiggles his ears).
   void wave() => _state?._play(_state!._wave);
 
   /// Blinks once (Bimo also blinks by itself every few seconds).
   void blink() => _state?._blinkOnce();
 }
 
-/// Bimo, the app mascot: a friendly hand drawn in code, so it is sharp at any
-/// size, has a transparent background and works in dark mode.
+/// A mascot ([character]: Bimo by default, Bima or Sang Kancil) drawn in
+/// code, so it is sharp at any size, has a transparent background and works
+/// in dark mode.
 ///
 /// It bobs and blinks on its own. Set [mood] for the expression, use a
 /// [MascotController] for one-shot animations, and tap it to make it wave.
 class Mascot extends StatefulWidget {
   const Mascot({
     super.key,
+    this.character = MascotCharacter.bimo,
     this.mood = MascotMood.idle,
     this.size = 120,
     this.controller,
     this.celebrateOnStart = false,
   });
 
+  final MascotCharacter character;
   final MascotMood mood;
 
   /// Height in logical pixels (width is 5/6 of it).
@@ -149,7 +170,8 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
       child: RepaintBoundary(
         child: CustomPaint(
           size: Size(widget.size * 400 / 480, widget.size),
-          painter: _BimoPainter(
+          painter: _MascotPainter(
+            character: widget.character,
             mood: widget.mood,
             dark: dark,
             bob: _bob,
@@ -163,9 +185,57 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   }
 }
 
-/// Draws Bimo in the 400 x 480 space of bimo.svg, scaled to fit.
-class _BimoPainter extends CustomPainter {
-  _BimoPainter({
+/// Colours for one character.
+@immutable
+class _Look {
+  const _Look({
+    required this.fill,
+    required this.dark,
+    required this.nail,
+    required this.shoe,
+    required this.cheek,
+    required this.brow,
+  });
+
+  final Color fill;
+  final Color dark;
+  final Color nail;
+  final Color shoe;
+  final Color cheek;
+  final Color brow;
+
+  static const bimo = _Look(
+    fill: Color(0xFF14B8A6),
+    dark: Color(0xFF0F766E),
+    nail: Color(0xFFCCFBF1),
+    shoe: Color(0xFF2563EB),
+    cheek: Color(0xE6FDA4AF),
+    brow: Color(0xFF0F172A),
+  );
+  static const bima = _Look(
+    fill: Color(0xFFFB923C),
+    dark: Color(0xFFC2410C),
+    nail: Color(0xFFFFEDD5),
+    shoe: Color(0xFF8B5CF6),
+    cheek: Color(0x59E11D48),
+    brow: Color(0xFF0F172A),
+  );
+  static const kancil = _Look(
+    fill: Color(0xFFB66A33),
+    dark: Color(0xFF5C3317),
+    nail: Color(0xFFFDE7C8), // muzzle and belly
+    shoe: Color(0xFF0F172A), // hooves
+    cheek: Color(0xE6FDA4AF),
+    brow: Color(0xFF3F2A1D),
+  );
+}
+
+/// Draws a mascot in the 400 x 480 space of its design file, scaled to fit.
+/// The face is Bimo's (in bimo.svg coordinates), moved into place for Bima
+/// and Sang Kancil, so every character has every expression.
+class _MascotPainter extends CustomPainter {
+  _MascotPainter({
+    required this.character,
     required this.mood,
     required this.dark,
     required this.bob,
@@ -174,16 +244,20 @@ class _BimoPainter extends CustomPainter {
     required this.wave,
   }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave]));
 
+  final MascotCharacter character;
   final MascotMood mood;
   final bool dark;
   final Animation<double> bob, blink, celebrate, wave;
 
-  static const _teal = Color(0xFF14B8A6);
-  static const _tealDark = Color(0xFF0F766E);
-  static const _nail = Color(0xFFCCFBF1);
   static const _navy = Color(0xFF0F172A);
   static const _blue = Color(0xFF2563EB);
-  static const _cheek = Color(0xFFFDA4AF);
+  static const _purple = Color(0xFF8B5CF6);
+
+  _Look get _look => switch (character) {
+    MascotCharacter.bimo => _Look.bimo,
+    MascotCharacter.bima => _Look.bima,
+    MascotCharacter.kancil => _Look.kancil,
+  };
 
   Paint _fill(Color c) => Paint()..color = c;
 
@@ -193,6 +267,8 @@ class _BimoPainter extends CustomPainter {
     ..strokeWidth = w
     ..strokeCap = StrokeCap.round
     ..strokeJoin = StrokeJoin.round;
+
+  bool get _waving => wave.value > 0 && wave.value < 1;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -215,12 +291,27 @@ class _BimoPainter extends CustomPainter {
 
     canvas.save();
     canvas.translate(0, bobY - jump);
-    _legs(canvas);
-    _fingers(canvas);
-    _thumb(canvas, celebrating ? c : null);
-    _palm(canvas);
+    if (character == MascotCharacter.kancil) {
+      _kancil(canvas, celebrating ? c : null);
+    } else {
+      _legs(canvas);
+      _hand(canvas, celebrating ? c : null);
+    }
+    // The face, in Bimo's coordinates, moved onto this character.
+    canvas.save();
+    switch (character) {
+      case MascotCharacter.bimo:
+        break;
+      case MascotCharacter.bima:
+        canvas.translate(-2, -2);
+      case MascotCharacter.kancil:
+        canvas.translate(200, 214);
+        canvas.scale(1.15);
+        canvas.translate(-201, -276);
+    }
     _face(canvas, celebrating: celebrating);
     if ((mood == MascotMood.sad || mood == MascotMood.oops) && !celebrating) _sweat(canvas);
+    canvas.restore();
     canvas.restore();
 
     if (celebrating) {
@@ -238,16 +329,22 @@ class _BimoPainter extends CustomPainter {
         _hearts(canvas);
       case MascotMood.proud:
         _cheer(canvas);
+      case MascotMood.firedUp:
+        _flame(canvas);
+      case MascotMood.idea:
+        _bulb(canvas);
       case MascotMood.idle || MascotMood.happy || MascotMood.sad || MascotMood.wink || MascotMood.oops:
         break;
     }
   }
 
+  // ---- Hands (Bimo, and Bima mirrored) -------------------------------------------
+
   void _legs(Canvas canvas) {
     final leg = _fill(dark ? const Color(0xFF64748B) : _navy);
     for (final (x, shoeX, shineX) in [(160.0, 164.0, 156.0), (218.0, 236.0, 244.0)]) {
       canvas.drawRRect(RRect.fromLTRBR(x, 360, x + 22, 430, const Radius.circular(11)), leg);
-      canvas.drawOval(Rect.fromCenter(center: Offset(shoeX, 434), width: 52, height: 28), _fill(_blue));
+      canvas.drawOval(Rect.fromCenter(center: Offset(shoeX, 434), width: 52, height: 28), _fill(_look.shoe));
       canvas.drawOval(
         Rect.fromCenter(center: Offset(shineX, 429), width: 18, height: 8),
         _fill(Colors.white.withValues(alpha: 0.5)),
@@ -257,25 +354,54 @@ class _BimoPainter extends CustomPainter {
 
   void _finger(Canvas canvas, Rect r, double nailW) {
     final rr = RRect.fromRectAndRadius(r, Radius.circular(r.width / 2));
-    canvas.drawRRect(rr, _fill(_teal));
-    canvas.drawRRect(rr, _stroke(_tealDark, 6));
+    canvas.drawRRect(rr, _fill(_look.fill));
+    canvas.drawRRect(rr, _stroke(_look.dark, 6));
     canvas.drawOval(
       Rect.fromCenter(center: Offset(r.center.dx, r.top + 20), width: nailW, height: nailW * 0.8),
-      _fill(_nail),
+      _fill(_look.nail),
     );
   }
 
-  void _fingers(Canvas canvas) {
+  /// Fingers, thumb and palm. Bima is Bimo mirrored (a left hand) with a
+  /// sweatband and a plaster on the index finger.
+  void _hand(Canvas canvas, double? celebrateT) {
+    final bima = character == MascotCharacter.bima;
+    canvas.save();
+    if (bima) {
+      canvas.translate(398, 0);
+      canvas.scale(-1, 1);
+    }
     _finger(canvas, const Rect.fromLTWH(114, 96, 42, 150), 22);
+    if (bima) _plaster(canvas);
     _finger(canvas, const Rect.fromLTWH(158, 70, 42, 170), 22);
     _finger(canvas, const Rect.fromLTWH(202, 80, 42, 160), 22);
     _finger(canvas, const Rect.fromLTWH(246, 112, 38, 130), 20);
+    _thumb(canvas, celebrateT);
+    final palm = RRect.fromLTRBR(106, 196, 296, 376, const Radius.circular(72));
+    canvas.drawRRect(palm, _fill(_look.fill));
+    if (bima) {
+      canvas.save();
+      canvas.clipRRect(palm);
+      canvas.drawRect(const Rect.fromLTWH(100, 340, 200, 30), _fill(_purple));
+      canvas.drawRect(const Rect.fromLTWH(100, 351, 200, 7), _fill(Colors.white.withValues(alpha: 0.85)));
+      canvas.restore();
+    }
+    canvas.drawRRect(palm, _stroke(_look.dark, 6));
+    canvas.save();
+    canvas.translate(146, 232);
+    canvas.rotate(-25 * pi / 180);
+    canvas.drawOval(
+      Rect.fromCenter(center: Offset.zero, width: 40, height: 22),
+      _fill(Colors.white.withValues(alpha: 0.3)),
+    );
+    canvas.restore();
+    canvas.restore();
   }
 
   /// [celebrateT] is the celebrate progress, or null when not celebrating.
   void _thumb(Canvas canvas, double? celebrateT) {
     var angle = -38 * pi / 180;
-    if (wave.value > 0 && wave.value < 1) angle += sin(wave.value * 4 * pi) * 0.45 * (1 - wave.value);
+    if (_waving) angle += sin(wave.value * 4 * pi) * 0.45 * (1 - wave.value);
     if (celebrateT != null) angle += sin(celebrateT * 6 * pi) * 0.4;
     canvas.save();
     canvas.translate(122, 300);
@@ -285,19 +411,144 @@ class _BimoPainter extends CustomPainter {
     canvas.restore();
   }
 
-  void _palm(Canvas canvas) {
-    final palm = RRect.fromLTRBR(106, 196, 296, 376, const Radius.circular(72));
-    canvas.drawRRect(palm, _fill(_teal));
-    canvas.drawRRect(palm, _stroke(_tealDark, 6));
+  /// Bima's plaster, across the index finger (in the hand's own coordinates).
+  void _plaster(Canvas canvas) {
     canvas.save();
-    canvas.translate(146, 232);
+    canvas.translate(135, 168);
+    canvas.rotate(-18 * pi / 180);
+    canvas.translate(-135, -168);
+    final band = RRect.fromLTRBR(111, 157, 159, 179, const Radius.circular(8));
+    canvas.drawRRect(band, _fill(const Color(0xFFFDE68A)));
+    canvas.drawRect(const Rect.fromLTWH(126, 157, 18, 22), _fill(const Color(0xFFFCD34D)));
+    canvas.drawRRect(band, _stroke(const Color(0xFFD97706), 3));
+    for (final (x, y) in [(131.0, 164.0), (139.0, 164.0), (131.0, 172.0), (139.0, 172.0)]) {
+      canvas.drawCircle(Offset(x, y), 1.8, _fill(const Color(0xFFD97706)));
+    }
+    canvas.restore();
+  }
+
+  // ---- Sang Kancil -------------------------------------------------------------------
+
+  void _kancil(Canvas canvas, double? celebrateT) {
+    final look = _look;
+    final body = _fill(look.fill);
+    final outline = _stroke(look.dark, 6);
+    const backLeg = Color(0xFF8A5428);
+    final hoof = _fill(dark ? const Color(0xFF64748B) : _navy);
+
+    // Back legs, a little behind and darker.
+    for (final x in [146.0, 236.0]) {
+      final leg = RRect.fromLTRBR(x, 360, x + 18, 434, const Radius.circular(9));
+      canvas.drawRRect(leg, _fill(backLeg));
+      canvas.drawRRect(leg, _stroke(look.dark, 5));
+      canvas.drawOval(Rect.fromCenter(center: Offset(x + 9, 436), width: 26, height: 16), hoof);
+    }
+    // Tail: wags with the bob, fast when happy.
+    final happy = celebrateT != null || mood == MascotMood.happy || mood == MascotMood.proud;
+    canvas.save();
+    canvas.translate(262, 352);
+    canvas.rotate(sin(bob.value * 2 * pi * (happy ? 6 : 1)) * (happy ? 0.35 : 0.12));
+    canvas.translate(-262, -352);
+    final tail = Path()
+      ..moveTo(258, 352)
+      ..quadraticBezierTo(286, 326, 290, 340)
+      ..quadraticBezierTo(292, 356, 266, 362)
+      ..close();
+    canvas.drawPath(tail, body);
+    canvas.drawPath(tail, _stroke(look.dark, 5));
+    canvas.drawPath(
+      Path()
+        ..moveTo(282, 336)
+        ..quadraticBezierTo(290, 338, 289, 346),
+      _stroke(Colors.white, 5),
+    );
+    canvas.restore();
+    // Front legs, under the body.
+    for (final x in [168.0, 212.0]) {
+      final leg = RRect.fromLTRBR(x, 372, x + 20, 434, const Radius.circular(10));
+      canvas.drawRRect(leg, body);
+      canvas.drawRRect(leg, _stroke(look.dark, 5));
+      canvas.drawOval(Rect.fromCenter(center: Offset(x + 10, 438), width: 30, height: 18), hoof);
+    }
+    // Body, belly and the white throat marking.
+    final torso = Rect.fromCenter(center: const Offset(200, 346), width: 144, height: 104);
+    canvas.drawOval(torso, body);
+    canvas.drawOval(torso, outline);
+    canvas.drawOval(Rect.fromCenter(center: const Offset(200, 374), width: 76, height: 40), _fill(look.nail));
+    canvas.drawPath(
+      Path()
+        ..moveTo(170, 312)
+        ..lineTo(200, 330)
+        ..lineTo(230, 312),
+      _stroke(Colors.white, 9),
+    );
+
+    // Ears: droop when sad or sleepy, wiggle when tapped or celebrating.
+    final droop = switch (mood) {
+      MascotMood.sad || MascotMood.oops || MascotMood.sleepy => 0.35,
+      MascotMood.surprised || MascotMood.happy || MascotMood.proud => -0.08,
+      _ => 0.0,
+    };
+    var wiggle = 0.0;
+    if (_waving) wiggle = sin(wave.value * 6 * pi) * 0.25 * (1 - wave.value);
+    if (celebrateT != null) wiggle = sin(celebrateT * 8 * pi) * 0.2;
+    for (final side in [-1.0, 1.0]) {
+      canvas.save();
+      final base = Offset(200 + side * 50, 168);
+      canvas.translate(base.dx, base.dy);
+      canvas.rotate(side * (droop + wiggle));
+      canvas.translate(-base.dx, -base.dy);
+      double x(double v) => 200 + side * v;
+      final ear = Path()
+        ..moveTo(x(50), 168)
+        ..quadraticBezierTo(x(108), 120, x(122), 58)
+        ..quadraticBezierTo(x(68), 82, x(24), 150)
+        ..close();
+      canvas.drawPath(ear, body);
+      canvas.drawPath(ear, outline);
+      canvas.drawPath(
+        Path()
+          ..moveTo(x(50), 156)
+          ..quadraticBezierTo(x(92), 120, x(102), 82)
+          ..quadraticBezierTo(x(66), 102, x(36), 146)
+          ..close(),
+        _fill(const Color(0xFFFDA4AF)),
+      );
+      canvas.restore();
+    }
+
+    // Head, shine, forehead stripe, muzzle and nose; the face goes on top.
+    final head = Rect.fromCenter(center: const Offset(200, 222), width: 184, height: 160);
+    canvas.drawOval(head, body);
+    canvas.drawOval(head, outline);
+    canvas.save();
+    canvas.translate(148, 178);
     canvas.rotate(-25 * pi / 180);
     canvas.drawOval(
       Rect.fromCenter(center: Offset.zero, width: 40, height: 22),
-      _fill(Colors.white.withValues(alpha: 0.3)),
+      _fill(Colors.white.withValues(alpha: 0.25)),
     );
     canvas.restore();
+    canvas.drawPath(
+      Path()
+        ..moveTo(200, 146)
+        ..quadraticBezierTo(190, 176, 200, 204)
+        ..quadraticBezierTo(210, 176, 200, 146)
+        ..close(),
+      _fill(backLeg),
+    );
+    canvas.drawOval(Rect.fromCenter(center: const Offset(200, 260), width: 88, height: 64), _fill(look.nail));
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(200, 246), width: 30, height: 20),
+      _fill(const Color(0xFF3F2A1D)),
+    );
+    canvas.drawOval(
+      Rect.fromCenter(center: const Offset(195, 243), width: 10, height: 6),
+      _fill(Colors.white.withValues(alpha: 0.5)),
+    );
   }
+
+  // ---- Face (Bimo's coordinates) --------------------------------------------------------
 
   void _arc(Canvas canvas, double x1, double y, double cx, double cy, double x2, double w) {
     canvas.drawPath(
@@ -308,14 +559,47 @@ class _BimoPainter extends CustomPainter {
     );
   }
 
+  /// A curved line through (x1, y1) and (x2, y2), bending towards (cx, cy).
+  void _arc2(
+    Canvas canvas,
+    double x1,
+    double y1,
+    double cx,
+    double cy,
+    double x2,
+    double y2,
+    double w, [
+    Color? color,
+  ]) {
+    canvas.drawPath(
+      Path()
+        ..moveTo(x1, y1)
+        ..quadraticBezierTo(cx, cy, x2, y2),
+      _stroke(color ?? _navy, w),
+    );
+  }
+
   void _face(Canvas canvas, {required bool celebrating}) {
     final m = celebrating ? MascotMood.happy : mood;
-    // Cheeks
+    final look = _look;
+    final kancil = character == MascotCharacter.kancil;
+
+    // Cheeks (Bima's have freckles).
     for (final x in [146.0, 256.0]) {
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(x, 312), width: 32, height: 20),
-        _fill(_cheek.withValues(alpha: 0.9)),
-      );
+      canvas.drawOval(Rect.fromCenter(center: Offset(x, 312), width: 32, height: 20), _fill(look.cheek));
+    }
+    if (character == MascotCharacter.bima) {
+      final freckle = _fill(const Color(0xB39A3412));
+      for (final (x, y, r) in [
+        (136.0, 300.0, 2.6),
+        (146.0, 296.0, 2.2),
+        (154.0, 302.0, 2.4),
+        (248.0, 302.0, 2.4),
+        (256.0, 296.0, 2.2),
+        (266.0, 300.0, 2.6),
+      ]) {
+        canvas.drawCircle(Offset(x, y), r, freckle);
+      }
     }
 
     // Eyes: squinty arcs while celebrating, closed when sleepy, otherwise
@@ -336,32 +620,49 @@ class _BimoPainter extends CustomPainter {
       _arc(canvas, 152, 276, 168, 290, 184, 6);
       _arc(canvas, 218, 276, 234, 290, 250, 6);
     } else {
-      if (m == MascotMood.wink) {
-        _arc(canvas, 152, 282, 168, 262, 184, 6);
-      }
+      if (m == MascotMood.wink) _arc(canvas, 152, 282, 168, 262, 184, 6);
       for (final cx in [168.0, 234.0]) {
         if (m == MascotMood.wink && cx == 168) continue;
         _eye(canvas, cx, open < 0.2 ? 0.2 : open, m);
+        if (m == MascotMood.idea) _slyLid(canvas, cx);
+      }
+      // Kancil's eyelash flicks.
+      if (kancil && m != MascotMood.surprised) {
+        if (m != MascotMood.wink) canvas.drawLine(const Offset(152, 262), const Offset(145, 255), _stroke(_navy, 4));
+        canvas.drawLine(const Offset(250, 262), const Offset(257, 255), _stroke(_navy, 4));
       }
     }
 
-    // Brows
-    final brow = _stroke(_navy, 5);
+    // Brows: the character's own in calm moods, otherwise the mood's.
+    final brow = _stroke(look.brow, 5);
     switch (m) {
       case MascotMood.sad || MascotMood.oops:
         canvas.drawLine(const Offset(152, 246), const Offset(182, 240), brow);
         canvas.drawLine(const Offset(220, 240), const Offset(250, 246), brow);
       case MascotMood.surprised || MascotMood.proud:
-        _arc2(canvas, 150, 240, 168, 228, 186, 238, 5);
-        _arc2(canvas, 216, 238, 234, 228, 252, 240, 5);
+        _arc2(canvas, 150, 240, 168, 228, 186, 238, 5, look.brow);
+        _arc2(canvas, 216, 238, 234, 228, 252, 240, 5, look.brow);
       case MascotMood.thinking:
         canvas.drawLine(const Offset(152, 248), const Offset(182, 247), brow);
-        _arc2(canvas, 218, 240, 234, 228, 250, 236, 5);
-      case MascotMood.idle || MascotMood.happy || MascotMood.sleepy || MascotMood.wink || MascotMood.love:
+        _arc2(canvas, 218, 240, 234, 228, 250, 236, 5, look.brow);
+      case MascotMood.idle || MascotMood.wink || MascotMood.firedUp || MascotMood.idea:
+        switch (character) {
+          case MascotCharacter.bimo:
+            break;
+          case MascotCharacter.bima: // one brow cocked
+            _arc2(canvas, 152, 248, 168, 240, 184, 246, 5, look.brow);
+            _arc2(canvas, 218, 238, 234, 228, 250, 234, 5, look.brow);
+          case MascotCharacter.kancil: // clever, one slightly raised
+            _arc2(canvas, 152, 250, 166, 245, 180, 250, 5, look.brow);
+            _arc2(canvas, 222, 246, 236, 239, 250, 245, 5, look.brow);
+        }
+      case MascotMood.happy || MascotMood.sleepy || MascotMood.love:
         break;
     }
 
-    // Mouth
+    // Mouth (Kancil's sits a little lower, below his nose).
+    canvas.save();
+    if (kancil) canvas.translate(0, 7);
     switch (m) {
       case MascotMood.happy || MascotMood.love:
         final mouth = Path()
@@ -370,7 +671,10 @@ class _BimoPainter extends CustomPainter {
           ..close();
         canvas.drawPath(mouth, _fill(_navy));
         canvas.drawPath(mouth, _stroke(_navy, 4));
-        canvas.drawOval(Rect.fromCenter(center: const Offset(201, 328), width: 18, height: 12), _fill(const Color(0xFFFB7185)));
+        canvas.drawOval(
+          Rect.fromCenter(center: const Offset(201, 328), width: 18, height: 12),
+          _fill(const Color(0xFFFB7185)),
+        );
       case MascotMood.sad:
         _arc(canvas, 186, 326, 201, 312, 216, 5);
       case MascotMood.sleepy:
@@ -412,9 +716,17 @@ class _BimoPainter extends CustomPainter {
             ..quadraticBezierTo(210, 325, 218, 316),
           _stroke(_navy, 5),
         );
-      case MascotMood.idle:
-        _arc(canvas, 184, 314, 201, 332, 218, 5);
+      case MascotMood.idle || MascotMood.firedUp || MascotMood.idea:
+        switch (character) {
+          case MascotCharacter.bimo:
+            _arc(canvas, 184, 314, 201, 332, 218, 5);
+          case MascotCharacter.bima: // lopsided grin
+            _arc2(canvas, 182, 312, 206, 336, 226, 306, 5);
+          case MascotCharacter.kancil: // knowing half-smile
+            _arc2(canvas, 189, 318, 203, 328, 218, 314, 5);
+        }
     }
+    canvas.restore();
   }
 
   /// An open eye at [cx], squashed by [open] while blinking. Surprised eyes
@@ -440,14 +752,10 @@ class _BimoPainter extends CustomPainter {
     canvas.restore();
   }
 
-  /// A curved line through (x1, y1) and (x2, y2), bending towards (cx, cy).
-  void _arc2(Canvas canvas, double x1, double y1, double cx, double cy, double x2, double y2, double w) {
-    canvas.drawPath(
-      Path()
-        ..moveTo(x1, y1)
-        ..quadraticBezierTo(cx, cy, x2, y2),
-      _stroke(_navy, w),
-    );
+  /// Half-closed lid over an open eye, for the sly "I know something" look.
+  void _slyLid(Canvas canvas, double cx) {
+    canvas.drawRect(Rect.fromLTRB(cx - 20, 252, cx + 20, 272), _fill(_look.fill));
+    canvas.drawLine(Offset(cx - 18, 272), Offset(cx + 18, 270), _stroke(_navy, 5));
   }
 
   /// A heart centred on [c], [k] times the size of the eye hearts.
@@ -471,6 +779,8 @@ class _BimoPainter extends CustomPainter {
     canvas.drawPath(drop, _stroke(const Color(0xFF0EA5E9), 3));
   }
 
+  // ---- Extras around the character --------------------------------------------------------
+
   void _star(Canvas canvas, Offset c, double r, Color color) {
     final i = r * 0.3;
     canvas.drawPath(
@@ -493,12 +803,11 @@ class _BimoPainter extends CustomPainter {
     final opacity = t < 0.15 ? t / 0.15 : (t > 0.8 ? (1 - t) / 0.2 : 1.0);
     final twinkle = 0.8 + sin(t * 8 * pi) * 0.2;
     const yellow = Color(0xFFFACC15);
-    const violet = Color(0xFF8B5CF6);
     for (final (pos, r, color) in [
       (const Offset(70, 142), 22.0, yellow),
       (const Offset(330, 107), 17.0, yellow),
-      (const Offset(336, 223), 13.0, violet),
-      (const Offset(54, 260), 10.0, violet),
+      (const Offset(336, 223), 13.0, _purple),
+      (const Offset(54, 260), 10.0, _purple),
     ]) {
       _star(canvas, pos, r * twinkle, color.withValues(alpha: opacity.clamp(0, 1).toDouble()));
     }
@@ -507,9 +816,8 @@ class _BimoPainter extends CustomPainter {
   /// A purple "!" that bounces a little.
   void _exclaim(Canvas canvas) {
     final up = sin(bob.value * 4 * pi).abs() * 8;
-    const purple = Color(0xFF8B5CF6);
-    canvas.drawRRect(RRect.fromLTRBR(318, 80 - up, 332, 124 - up, const Radius.circular(7)), _fill(purple));
-    canvas.drawCircle(Offset(325, 140 - up), 8, _fill(purple));
+    canvas.drawRRect(RRect.fromLTRBR(318, 80 - up, 332, 124 - up, const Radius.circular(7)), _fill(_purple));
+    canvas.drawCircle(Offset(325, 140 - up), 8, _fill(_purple));
   }
 
   /// Three thought bubbles that light up one after another.
@@ -521,7 +829,7 @@ class _BimoPainter extends CustomPainter {
     }
   }
 
-  /// Hearts that float up and down around Bimo.
+  /// Hearts that float up and down around the character.
   void _hearts(Canvas canvas) {
     for (final (i, (x, y, k, fill, outline)) in [
       (84.0, 150.0, 1.1, const Color(0xFFF43F5E), const Color(0xFFBE123C)),
@@ -533,7 +841,7 @@ class _BimoPainter extends CustomPainter {
     }
   }
 
-  /// Yellow "ta-da" lines either side of Bimo, pulsing.
+  /// Yellow "ta-da" lines either side, pulsing.
   void _cheer(Canvas canvas) {
     final paint = _stroke(const Color(0xFFFACC15).withValues(alpha: 0.6 + 0.4 * sin(bob.value * 4 * pi).abs()), 7);
     for (final (a, b) in [
@@ -546,6 +854,51 @@ class _BimoPainter extends CustomPainter {
     }
   }
 
+  /// A flickering flame of determination (bima.svg's fired_up).
+  void _flame(Canvas canvas) {
+    final flicker = 1 + sin(bob.value * 10 * pi) * 0.06;
+    canvas.save();
+    canvas.translate(340, 210);
+    canvas.scale(1 / flicker, flicker);
+    canvas.translate(-340, -210);
+    final outer = Path()
+      ..moveTo(318, 196)
+      ..quadraticBezierTo(300, 160, 322, 130)
+      ..quadraticBezierTo(326, 156, 342, 164)
+      ..quadraticBezierTo(346, 140, 338, 122)
+      ..quadraticBezierTo(372, 150, 360, 196)
+      ..quadraticBezierTo(344, 214, 318, 196)
+      ..close();
+    canvas.drawPath(outer, _fill(const Color(0xFFF97316)));
+    canvas.drawPath(outer, _stroke(const Color(0xFFC2410C), 3));
+    canvas.drawPath(
+      Path()
+        ..moveTo(326, 192)
+        ..quadraticBezierTo(318, 172, 330, 158)
+        ..quadraticBezierTo(334, 174, 346, 178)
+        ..quadraticBezierTo(352, 192, 340, 200)
+        ..close(),
+      _fill(const Color(0xFFFACC15)),
+    );
+    canvas.restore();
+  }
+
+  /// A glowing light bulb for hints (kancil.svg's idea).
+  void _bulb(Canvas canvas) {
+    final glow = 0.5 + 0.5 * sin(bob.value * 4 * pi).abs();
+    canvas.drawCircle(const Offset(320, 96), 40, _fill(const Color(0xFFFDE047).withValues(alpha: 0.25 * glow)));
+    canvas.drawCircle(const Offset(320, 96), 30, _fill(const Color(0xFFFDE047)));
+    canvas.drawCircle(const Offset(320, 96), 30, _stroke(const Color(0xFFCA8A04), 5));
+    final base = RRect.fromLTRBR(306, 124, 334, 142, const Radius.circular(5));
+    canvas.drawRRect(base, _fill(const Color(0xFF94A3B8)));
+    canvas.drawRRect(base, _stroke(const Color(0xFF475569), 4));
+    _arc2(canvas, 312, 94, 320, 82, 328, 94, 4, const Color(0xFFCA8A04));
+    final rays = _stroke(const Color(0xFFFACC15).withValues(alpha: glow), 5);
+    canvas.drawLine(const Offset(320, 50), const Offset(320, 38), rays);
+    canvas.drawLine(const Offset(352, 64), const Offset(362, 56), rays);
+    canvas.drawLine(const Offset(288, 64), const Offset(278, 56), rays);
+  }
+
   void _zzz(Canvas canvas) {
     // Each z floats up and fades, one after another.
     for (var i = 0; i < 3; i++) {
@@ -554,7 +907,7 @@ class _BimoPainter extends CustomPainter {
         text: TextSpan(
           text: 'z',
           style: TextStyle(
-            color: _blue.withValues(alpha: sin(t * pi)),
+            color: (character == MascotCharacter.bima ? _purple : _blue).withValues(alpha: sin(t * pi)),
             fontSize: 22 + i * 6,
             fontWeight: FontWeight.w800,
           ),
@@ -566,5 +919,5 @@ class _BimoPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BimoPainter old) => old.mood != mood || old.dark != dark;
+  bool shouldRepaint(_MascotPainter old) => old.mood != mood || old.dark != dark || old.character != character;
 }

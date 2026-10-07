@@ -11,6 +11,7 @@ import '../theme/learn_style.dart';
 import '../widgets/confetti.dart';
 import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
+import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -135,12 +136,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
           art: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final (i, (emoji, odd)) in const [
-                ('👩', false),
-                ('👵', false),
-                ('🚌', true),
-                ('👦', false),
-              ].indexed)
+              for (final (i, (emoji, odd)) in const [('👩', false), ('👵', false), ('🚌', true), ('👦', false)].indexed)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4),
                   child: GameFloat(
@@ -286,16 +282,35 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
     return Column(
       mainAxisAlignment: MainAxisAlignment.end,
       children: [
-        Text(
-          right ? 'Betul! +$_lastPoints${_lastPoints > 10 * (game.expert ? 2 : 1) ? ' ⚡' : ''}' : 'Not quite!',
-          style: TextStyle(color: right ? _right : _wrong, fontSize: 18, fontWeight: FontWeight.w900),
-        ),
-        const SizedBox(height: 2),
-        Text(
-          '${round.odd.malay} is ${oddStyle.emoji} ${round.oddTopic}; the others are ${groupStyle.emoji} ${round.groupTopic}',
-          textAlign: TextAlign.center,
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
+        Row(
+          children: [
+            // Sang Kancil, the puzzle host, reacts.
+            Mascot(
+              key: ValueKey('kancil-${game.index}'),
+              size: 58,
+              character: MascotCharacter.kancil,
+              mood: right ? MascotMood.proud : MascotMood.oops,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    right
+                        ? 'Betul! +$_lastPoints${_lastPoints > 10 * (game.expert ? 2 : 1) ? ' ⚡' : ''}'
+                        : 'Not quite!',
+                    style: TextStyle(color: right ? _right : _wrong, fontSize: 18, fontWeight: FontWeight.w900),
+                  ),
+                  Text(
+                    '${round.odd.malay} is ${oddStyle.emoji} ${round.oddTopic}; the others are ${groupStyle.emoji} ${round.groupTopic}',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
         const SizedBox(height: 8),
         FilledButton.icon(
@@ -318,6 +333,7 @@ class _OddOneOutScreenState extends State<OddOneOutScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             GameResultHeader(
+              host: MascotCharacter.kancil,
               colors: const [_amber, _orange],
               headline: game.correctCount == total
                   ? 'Perfect! You know your topics 🎉'

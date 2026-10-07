@@ -11,6 +11,7 @@ import '../services/word_search_game.dart';
 import '../widgets/confetti.dart';
 import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
+import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -284,13 +285,31 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
                         ),
                         Text('✓ ${clue.sign.english}', style: const TextStyle(color: Colors.white)),
                       ] else if (game.hinted.contains(clue.word)) ...[
-                        Text(
-                          '💡 "${clue.sign.english}"',
-                          style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w800),
-                        ),
-                        Text(
-                          '${clue.word.length} letters',
-                          style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
+                        // Sang Kancil whispers the hint.
+                        Row(
+                          children: [
+                            const Mascot(size: 48, character: MascotCharacter.kancil, mood: MascotMood.idea),
+                            const SizedBox(width: 4),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    '"${clue.sign.english}"',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 17,
+                                      fontWeight: FontWeight.w800,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${clue.word.length} letters',
+                                    style: TextStyle(color: Colors.white.withValues(alpha: 0.85)),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ] else ...[
                         Text(
@@ -398,6 +417,7 @@ class _WordSearchScreenState extends State<WordSearchScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             GameResultHeader(
+              host: MascotCharacter.kancil,
               colors: const [_indigo, _violet],
               headline: all ? 'Hebat! All words found 🎉' : 'Here are the words you missed',
               score: game.score(seconds: seconds),

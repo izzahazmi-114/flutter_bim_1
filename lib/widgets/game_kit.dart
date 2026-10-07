@@ -397,10 +397,14 @@ class GameResultHeader extends StatelessWidget {
     required this.happy,
     required this.celebrate,
     this.stats = const [],
+    this.host = MascotCharacter.bimo,
   });
 
   final List<Color> colors;
   final String headline;
+
+  /// Who presents the results (Sang Kancil hosts the puzzle games).
+  final MascotCharacter host;
   final int score;
   final bool happy;
   final bool celebrate;
@@ -428,6 +432,7 @@ class GameResultHeader extends StatelessWidget {
                   children: [
                     Mascot(
                       size: 110,
+                      character: host,
                       mood: celebrate
                           ? MascotMood.proud
                           : happy

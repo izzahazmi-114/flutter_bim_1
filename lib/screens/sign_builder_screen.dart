@@ -12,6 +12,7 @@ import '../services/user_data.dart';
 import '../widgets/confetti.dart';
 import '../widgets/game_kit.dart';
 import '../widgets/glow_button.dart';
+import '../widgets/mascot.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/xp_chip.dart';
 
@@ -337,9 +338,22 @@ class _SignBuilderScreenState extends State<SignBuilderScreen> {
     final round = game.current;
     return Column(
       children: [
-        Text(
-          right ? 'Betul! +$_lastPoints' : 'Here is the right order',
-          style: TextStyle(color: right ? _green : _wrong, fontSize: 19, fontWeight: FontWeight.w900),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            // Sang Kancil, the puzzle host, reacts.
+            Mascot(
+              key: ValueKey('kancil-${game.index}'),
+              size: 58,
+              character: MascotCharacter.kancil,
+              mood: right ? MascotMood.proud : MascotMood.oops,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              right ? 'Betul! +$_lastPoints' : 'Here is the right order',
+              style: TextStyle(color: right ? _green : _wrong, fontSize: 19, fontWeight: FontWeight.w900),
+            ),
+          ],
         ),
         const SizedBox(height: 10),
         _PhrasePlayer(key: ValueKey(game.index), signs: round.answer),
@@ -364,6 +378,7 @@ class _SignBuilderScreenState extends State<SignBuilderScreen> {
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
           children: [
             GameResultHeader(
+              host: MascotCharacter.kancil,
               colors: const [_green, _teal],
               headline: game.correctCount == total
                   ? 'Perfect! Every phrase built 🎉'

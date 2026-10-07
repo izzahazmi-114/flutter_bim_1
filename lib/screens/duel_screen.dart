@@ -293,7 +293,7 @@ class _DuelScreenState extends State<DuelScreen> {
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   child: Column(
                     children: [
-                      const Mascot(size: 80, mood: MascotMood.sleepy),
+                      const Mascot(size: 80, character: MascotCharacter.bima, mood: MascotMood.sleepy),
                       Text('No duels yet — start one!', style: theme.textTheme.bodyMedium),
                     ],
                   ),
@@ -339,8 +339,18 @@ class _Hero extends StatelessWidget {
                     : const Mascot(size: 90, mood: MascotMood.wink),
               ),
               const VsBadge(),
+              // Bima, Bimo's twin, stands in for the friend: the rival.
               const Expanded(
-                child: DuelSide(name: '', empty: true, status: 'Your friend'),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Mascot(size: 90, character: MascotCharacter.bima, mood: MascotMood.firedUp),
+                    Text(
+                      'Your friend',
+                      style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
