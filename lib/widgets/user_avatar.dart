@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+part 'avatar_frames.dart';
+
 /// A player's profile picture, or their first letter on a colour picked
 /// from their name when they have none (or it can't load). With a [frame]
 /// from the shop, a coloured ring (and maybe a badge) goes around it,
@@ -104,6 +106,12 @@ class UserAvatar extends StatelessWidget {
       ),
       '💎',
     ),
+    'candy': (LinearGradient(colors: [Color(0xFFF9A8D4), Color(0xFFEC4899)]), null),
+    'jungle': (LinearGradient(colors: [Color(0xFF14532D), Color(0xFF16A34A)]), null),
+    'koi': (SweepGradient(colors: [Color(0xFF0E7490), Color(0xFF67E8F9), Color(0xFF0E7490)]), null),
+    'arcade': (LinearGradient(colors: [Color(0xFF312E81), Color(0xFF0F172A)]), null),
+    'orbit': (SweepGradient(colors: [Color(0xFF1E1B4B), Color(0xFF7C3AED), Color(0xFF1E1B4B)]), null),
+    'dragonscale': (LinearGradient(colors: [Color(0xFF064E3B), Color(0xFF059669)]), null),
   };
 
   @override
@@ -111,8 +119,9 @@ class UserAvatar extends StatelessWidget {
     final style = empty ? null : _frames[frame];
     if (style == null) return _circle(context, size);
     final (gradient, badge) = style;
-    // The F1 race track is a little wider, so its kerbs and lines show.
-    final ring = max(2.0, size * (frame == 'f1' ? 0.12 : 0.08));
+    // Illustrated frames need room for their motifs at profile and shop sizes.
+    final illustrated = _CollectibleFrame.ids.contains(frame);
+    final ring = max(2.0, size * (frame == 'f1' || illustrated ? 0.12 : 0.08));
     // Pale stripes need an edge to show against a light background.
     final edge = switch (frame) {
       'merdeka' => const Color(0xFF1D4ED8),
@@ -129,7 +138,11 @@ class UserAvatar extends StatelessWidget {
         children: [
           CustomPaint(
             // F1: a race track painted over the plain ring.
-            foregroundPainter: frame == 'f1' ? _RaceTrack(width: ring) : null,
+            foregroundPainter: frame == 'f1'
+                ? _RaceTrack(width: ring)
+                : illustrated
+                ? _CollectibleFrame(frame!)
+                : null,
             child: Container(
               padding: EdgeInsets.all(ring),
               decoration: BoxDecoration(

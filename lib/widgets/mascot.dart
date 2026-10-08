@@ -6,6 +6,9 @@ import 'package:flutter/material.dart';
 
 import '../models/shop_item.dart';
 
+part 'mascot_dance.dart';
+part 'mascot_outfits.dart';
+
 /// Who is drawn. Design sources are in design/mascot/.
 enum MascotCharacter {
   /// The app mascot: a friendly right hand (bimo.svg).
@@ -125,12 +128,14 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   late final _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   late final _dance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   Timer? _blinkTimer;
+  String? _currentDance;
   final _random = Random();
 
   @override
   void initState() {
     super.initState();
     widget.controller?._state = this;
+    wornDance.addListener(_danceSelectionChanged);
     _scheduleBlink();
     if (widget.celebrateOnStart) _celebrate.forward();
   }
@@ -141,10 +146,33 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     // Respect the system "reduce motion" setting: no idle bobbing.
     if (MediaQuery.disableAnimationsOf(context)) {
       _bob.stop();
+      _wave.reset();
+      _celebrate.reset();
+      _blink.reset();
     } else if (!_bob.isAnimating) {
       _bob.repeat();
     }
-    if (widget.danceLoop && !_dance.isAnimating && !MediaQuery.disableAnimationsOf(context)) _dance.repeat();
+    _syncDance();
+  }
+
+  void _danceSelectionChanged() {
+    if (widget.dance != null) return;
+    _syncDance();
+    setState(() {});
+  }
+
+  void _syncDance() {
+    final id = _danceId;
+    if (_currentDance != id) {
+      _dance.reset();
+      _currentDance = id;
+    }
+    _dance.duration = _DancePose.duration(id);
+    if (id == null || MediaQuery.disableAnimationsOf(context)) {
+      _dance.reset();
+    } else if (widget.danceLoop && !_dance.isAnimating) {
+      _dance.repeat();
+    }
   }
 
   /// The dance Bimo does: his own, or the player's.
@@ -154,10 +182,14 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     return id == null || id.isEmpty ? null : id;
   }
 
-  /// A tap: Bimo dances (if he has a dance), and always waves.
+  /// A tap plays the selected choreography, or a wave without a dance.
   void _tapped() {
-    if (_danceId != null && !widget.danceLoop) _dance.forward(from: 0);
-    _play(_wave);
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    if (_danceId != null) {
+      if (!widget.danceLoop) _dance.forward(from: 0);
+    } else {
+      _play(_wave);
+    }
   }
 
   @override
@@ -167,6 +199,8 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
       old.controller?._state = null;
       widget.controller?._state = this;
     }
+    if (old.danceLoop != widget.danceLoop) _dance.reset();
+    _syncDance();
   }
 
   /// Blinks every 2-5 s; sometimes a quick double blink.
@@ -182,17 +216,20 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   }
 
   Future<void> _blinkOnce() async {
-    if (!mounted || _blink.isAnimating) return;
+    if (!mounted || _blink.isAnimating || MediaQuery.disableAnimationsOf(context)) return;
     await _blink.forward(from: 0);
     if (mounted) await _blink.reverse();
   }
 
-  void _play(AnimationController c) => c.forward(from: 0);
+  void _play(AnimationController c) {
+    if (!MediaQuery.disableAnimationsOf(context)) c.forward(from: 0);
+  }
 
   @override
   void dispose() {
     if (widget.controller?._state == this) widget.controller!._state = null;
     _blinkTimer?.cancel();
+    wornDance.removeListener(_danceSelectionChanged);
     _bob.dispose();
     _blink.dispose();
     _celebrate.dispose();
@@ -209,26 +246,23 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
       valueListenable: wornOutfits,
       builder: (context, worn, _) => GestureDetector(
         onTap: _tapped,
-        child: _Dancing(
-          dance: _danceId,
-          animation: _dance,
-          size: Size(widget.size * 400 / 480, widget.size),
-          child: RepaintBoundary(
-            child: CustomPaint(
-              size: Size(widget.size * 400 / 480, widget.size),
-              painter: _MascotPainter(
-                character: widget.character,
-                mood: widget.mood,
-                dark: dark,
-                bob: _bob,
-                blink: _blink,
-                celebrate: _celebrate,
-                wave: _wave,
-                outfits: widget.character != MascotCharacter.bimo
-                    ? const []
-                    : widget.outfits ??
-                          (widget.outfit == null ? worn : [if (widget.outfit!.isNotEmpty) widget.outfit!]),
-              ),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(widget.size * 400 / 480, widget.size),
+            painter: _MascotPainter(
+              character: widget.character,
+              mood: widget.mood,
+              dark: dark,
+              bob: _bob,
+              blink: _blink,
+              celebrate: _celebrate,
+              wave: _wave,
+              dance: _dance,
+              danceId: _danceId,
+              danceLoop: widget.danceLoop && _dance.isAnimating,
+              outfits: widget.character != MascotCharacter.bimo
+                  ? const []
+                  : widget.outfits ?? (widget.outfit == null ? worn : [if (widget.outfit!.isNotEmpty) widget.outfit!]),
             ),
           ),
         ),
@@ -294,8 +328,11 @@ class _MascotPainter extends CustomPainter {
     required this.blink,
     required this.celebrate,
     required this.wave,
+    required this.dance,
+    required this.danceId,
+    required this.danceLoop,
     this.outfits = const [],
-  }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave]));
+  }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave, dance]));
 
   final MascotCharacter character;
 
@@ -306,6 +343,10 @@ class _MascotPainter extends CustomPainter {
   final MascotMood mood;
   final bool dark;
   final Animation<double> bob, blink, celebrate, wave;
+  final Animation<double> dance;
+  final String? danceId;
+  final bool danceLoop;
+  _DancePose _pose = const _DancePose();
 
   static const _navy = Color(0xFF0F172A);
   static const _blue = Color(0xFF2563EB);
@@ -333,32 +374,40 @@ class _MascotPainter extends CustomPainter {
     final scale = min(size.width / 400, size.height / 480);
     canvas.scale(scale);
 
+    _pose = _DancePose.sample(danceId, dance.value, loop: danceLoop);
+
     final celebrating = celebrate.value > 0 && celebrate.value < 1;
     final c = celebrate.value;
     // Two hops, the second a bit lower.
     final jump = celebrating ? (sin(c * 2 * pi).abs() * 40 * (1 - c * 0.35)) : 0.0;
     final sleepy = mood == MascotMood.sleepy;
-    final bobY = sin(bob.value * 2 * pi) * (sleepy ? 6 : 4);
+    final bobY = sin(bob.value * 2 * pi) * (sleepy ? 6 : 4) * (1 - _pose.energy);
 
     // Shadow stays on the ground and shrinks while jumping.
-    final shadowScale = 1 - jump / 120;
+    final shadowScale = 1 - (jump + _pose.jump) / 150;
     canvas.drawOval(
-      Rect.fromCenter(center: const Offset(200, 452), width: 184 * shadowScale, height: 24 * shadowScale),
+      Rect.fromCenter(center: Offset(200 + _pose.travel, 452), width: 184 * shadowScale, height: 24 * shadowScale),
       _fill((dark ? Colors.white : _navy).withValues(alpha: dark ? 0.08 : 0.12)),
     );
 
     canvas.save();
-    canvas.translate(0, bobY - jump);
+    canvas.translate(_pose.travel, bobY - jump - _pose.jump);
     if (character == MascotCharacter.kancil) {
       _kancil(canvas, celebrating ? c : null);
     } else {
+      _legs(canvas);
+      canvas.save();
+      canvas.translate(200 + _pose.body.dx, 340 + _pose.body.dy);
+      canvas.rotate(_pose.lean);
+      canvas.scale(_pose.widthScale, _pose.stretch);
+      canvas.translate(-200, -340);
       // Behind everything: the glow and a superhero's cape.
       if (_wears('glow')) _glow(canvas);
       if (_wears('cape')) _cape(canvas);
-      _legs(canvas);
+      if (_wears('dragon')) _dragonBack(canvas);
       _hand(canvas, celebrating ? c : null);
       // Palm accessories sit under the face.
-      _palmItems(canvas);
+      if (_pose.facingFront) _palmItems(canvas);
     }
     // The face, in Bimo's coordinates, moved onto this character.
     canvas.save();
@@ -372,14 +421,16 @@ class _MascotPainter extends CustomPainter {
         canvas.scale(1.15);
         canvas.translate(-201, -276);
     }
-    _face(canvas, celebrating: celebrating);
+    if (_pose.facingFront) _face(canvas, celebrating: celebrating);
     if ((mood == MascotMood.sad || mood == MascotMood.oops) && !celebrating) _sweat(canvas);
     canvas.restore();
     _frontItems(canvas, celebrating ? c : null);
+    if (character != MascotCharacter.kancil) canvas.restore();
     canvas.restore();
     if (_wears('sparkles')) _twinkles(canvas);
     if (_wears('bubbles')) _bubbles(canvas);
     if (_wears('stars')) _orbitingStars(canvas);
+    if (_wears('fireflies')) _fireflies(canvas);
 
     if (celebrating) {
       _sparkles(canvas, c);
@@ -422,6 +473,10 @@ class _MascotPainter extends CustomPainter {
           _sash(canvas);
         case 'chefhat':
           _neckerchief(canvas);
+        case 'satchel':
+          _satchel(canvas);
+        case 'dragon':
+          _dragonBelly(canvas);
       }
     }
   }
@@ -429,6 +484,7 @@ class _MascotPainter extends CustomPainter {
   /// Over the face: face, wrist and head items, then costumes.
   void _frontItems(Canvas canvas, double? celebrateT) {
     for (final id in outfits) {
+      if (!_pose.facingFront) continue;
       switch (id) {
         case 'sunglasses':
           _sunglasses(canvas);
@@ -436,14 +492,18 @@ class _MascotPainter extends CustomPainter {
           _glasses(canvas);
         case 'mask':
           _mask(canvas);
+        case 'starglasses':
+          _starGlasses(canvas);
       }
     }
     for (final id in outfits) {
       switch (id) {
-        case 'watch' || 'bracelet' || 'wristband' || 'bangle':
+        case 'watch' || 'bracelet' || 'wristband' || 'bangle' || 'cometcuff':
           _onThumb(canvas, celebrateT, id);
         case 'ring':
+          _fingerTransform(canvas, const Rect.fromLTWH(202, 80, 42, 160), 2);
           _ring(canvas);
+          canvas.restore();
       }
     }
     for (final id in outfits) {
@@ -474,6 +534,10 @@ class _MascotPainter extends CustomPainter {
           _beanie(canvas);
         case 'hardhat':
           _hardHat(canvas);
+        case 'froghat':
+          _frogHat(canvas);
+        case 'dragonhorns' || 'dragon':
+          _dragonHorns(canvas);
         // Costumes.
         case 'cape':
           _mask(canvas, color: const Color(0xFFDC2626));
@@ -561,7 +625,7 @@ class _MascotPainter extends CustomPainter {
   // ---- Wrist (on the thumb, Bimo's arm) -------------------------------------------
 
   double _thumbAngle(double? celebrateT) {
-    var angle = -38 * pi / 180;
+    var angle = -38 * pi / 180 + _pose.thumb;
     if (_waving) angle += sin(wave.value * 4 * pi) * 0.45 * (1 - wave.value);
     if (celebrateT != null) angle += sin(celebrateT * 6 * pi) * 0.4;
     return angle;
@@ -575,6 +639,8 @@ class _MascotPainter extends CustomPainter {
     // Across the thumb, near where it meets the palm.
     const band = Rect.fromLTRB(97, 262, 147, 280);
     switch (id) {
+      case 'cometcuff':
+        _cometCuff(canvas);
       case 'watch':
         canvas.drawRRect(RRect.fromRectAndRadius(band, const Radius.circular(6)), _fill(const Color(0xFF1F2937)));
         canvas.drawCircle(const Offset(122, 271), 15, _fill(const Color(0xFF94A3B8)));
@@ -697,9 +763,11 @@ class _MascotPainter extends CustomPainter {
     final toe = shine < x ? -1.0 : 1.0;
     String? shoes;
     for (final id in outfits) {
-      if (const {'selipar', 'sneakers', 'boots', 'skates', 'goldshoes'}.contains(id)) shoes = id;
+      if (const {'selipar', 'sneakers', 'boots', 'skates', 'goldshoes', 'moonboots'}.contains(id)) shoes = id;
     }
     switch (shoes) {
+      case 'moonboots':
+        _moonBoot(canvas, x, toe);
       case 'selipar':
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -1315,10 +1383,37 @@ class _MascotPainter extends CustomPainter {
   // ---- Hands (Bimo, and Bima mirrored) -------------------------------------------
 
   void _legs(Canvas canvas) {
-    final leg = _fill(dark ? const Color(0xFF64748B) : _navy);
-    for (final (x, shoeX, shineX) in [(160.0, 164.0, 156.0), (218.0, 236.0, 244.0)]) {
-      canvas.drawRRect(RRect.fromLTRBR(x, 360, x + 22, 430, const Radius.circular(11)), leg);
+    final color = dark ? const Color(0xFF64748B) : _navy;
+    for (final (x, shoeX, shineX, side) in [(160.0, 164.0, 156.0, -1.0), (218.0, 236.0, 244.0, 1.0)]) {
+      final foot = side < 0 ? _pose.leftFoot : _pose.rightFoot;
+      final toe = side < 0 ? _pose.leftToe : _pose.rightToe;
+      if (_pose.energy == 0) {
+        canvas.drawRRect(RRect.fromLTRBR(x, 360, x + 22, 430, const Radius.circular(11)), _fill(color));
+      } else {
+        // The hip follows the palm; the ankle follows its own step. The
+        // knee bends between them instead of rotating the entire straight leg.
+        final localX = (x + 11 - 200) * _pose.widthScale;
+        final localY = 25 * _pose.stretch;
+        final hip = Offset(
+          200 + _pose.body.dx + localX * cos(_pose.lean) - localY * sin(_pose.lean),
+          340 + _pose.body.dy + localX * sin(_pose.lean) + localY * cos(_pose.lean),
+        );
+        final ankle = Offset(x + 11, 428) + foot;
+        final knee = Offset.lerp(hip, ankle, 0.55)! + Offset(side * _pose.knees, -foot.dy * 0.1);
+        canvas.drawPath(
+          Path()
+            ..moveTo(hip.dx, hip.dy)
+            ..lineTo(knee.dx, knee.dy)
+            ..lineTo(ankle.dx, ankle.dy),
+          _stroke(color, 22),
+        );
+      }
+      canvas.save();
+      canvas.translate(shoeX + foot.dx, 432 + foot.dy);
+      canvas.rotate(toe);
+      canvas.translate(-shoeX, -432);
       _shoe(canvas, shoeX, shineX);
+      canvas.restore();
     }
   }
 
@@ -1326,6 +1421,7 @@ class _MascotPainter extends CustomPainter {
     final rr = RRect.fromRectAndRadius(r, Radius.circular(r.width / 2));
     canvas.drawRRect(rr, _fill(_look.fill));
     canvas.drawRRect(rr, _stroke(_look.dark, 6));
+    if (!_pose.facingFront) return;
     canvas.drawOval(
       Rect.fromCenter(center: Offset(r.center.dx, r.top + 20), width: nailW, height: nailW * 0.8),
       _fill(_look.nail),
@@ -1341,11 +1437,11 @@ class _MascotPainter extends CustomPainter {
       canvas.translate(398, 0);
       canvas.scale(-1, 1);
     }
-    _finger(canvas, const Rect.fromLTWH(114, 96, 42, 150), 22);
+    _dancingFinger(canvas, const Rect.fromLTWH(114, 96, 42, 150), 22, 0);
     if (bima) _plaster(canvas);
-    _finger(canvas, const Rect.fromLTWH(158, 70, 42, 170), 22);
-    _finger(canvas, const Rect.fromLTWH(202, 80, 42, 160), 22);
-    _finger(canvas, const Rect.fromLTWH(246, 112, 38, 130), 20);
+    _dancingFinger(canvas, const Rect.fromLTWH(158, 70, 42, 170), 22, 1);
+    _dancingFinger(canvas, const Rect.fromLTWH(202, 80, 42, 160), 22, 2);
+    _dancingFinger(canvas, const Rect.fromLTWH(246, 112, 38, 130), 20, 3);
     _thumb(canvas, celebrateT);
     final palm = RRect.fromLTRBR(106, 196, 296, 376, const Radius.circular(72));
     canvas.drawRRect(palm, _fill(_look.fill));
@@ -1366,6 +1462,20 @@ class _MascotPainter extends CustomPainter {
     );
     canvas.restore();
     canvas.restore();
+  }
+
+  void _dancingFinger(Canvas canvas, Rect rect, double nailWidth, int index) {
+    _fingerTransform(canvas, rect, index);
+    _finger(canvas, rect, nailWidth);
+    canvas.restore();
+  }
+
+  void _fingerTransform(Canvas canvas, Rect rect, int index) {
+    canvas.save();
+    canvas.translate(rect.center.dx, rect.bottom - 12);
+    canvas.rotate(_pose.fingers[index]);
+    canvas.scale(1, 1 - _pose.curls[index]);
+    canvas.translate(-rect.center.dx, -(rect.bottom - 12));
   }
 
   /// [celebrateT] is the celebrate progress, or null when not celebrating.
@@ -1887,66 +1997,10 @@ class _MascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MascotPainter old) =>
-      old.mood != mood || old.dark != dark || old.character != character || !listEquals(old.outfits, outfits);
-}
-
-/// Moves the whole mascot through a shop dance while [animation] runs
-/// (0 → 1; at rest at both ends).
-class _Dancing extends StatelessWidget {
-  const _Dancing({required this.dance, required this.animation, required this.size, required this.child});
-
-  final String? dance;
-  final Animation<double> animation;
-
-  /// The mascot's size: moves are fractions of it.
-  final Size size;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final id = dance;
-    if (id == null) return child;
-    return AnimatedBuilder(
-      animation: animation,
-      child: child,
-      builder: (context, child) {
-        final t = animation.value;
-        if (t == 0 || t == 1) return child!;
-        // Ease in and out, so every dance starts and ends standing still.
-        final e = sin(pi * t);
-        var dx = 0.0, dy = 0.0, angle = 0.0, scale = 1.0;
-        var pivot = Alignment.bottomCenter;
-        switch (id) {
-          case 'hop':
-            dy = -(sin(t * 4 * pi)).abs() * 0.14;
-          case 'shimmy':
-            dx = sin(t * 8 * pi) * 0.06 * e;
-            angle = sin(t * 8 * pi) * 0.08 * e;
-          case 'robot':
-            final step = (t * 8).floor();
-            angle = (step.isEven ? 1 : -1) * 0.14 * e;
-            dx = (step % 4 < 2 ? -0.05 : 0.05) * e;
-          case 'joget':
-            angle = sin(t * 4 * pi) * 0.16 * e;
-            dx = sin(t * 4 * pi) * 0.08 * e;
-            dy = -(cos(t * 4 * pi)).abs() * 0.04 * e;
-          case 'moonwalk':
-            dx = -sin(t * pi) * 0.22;
-            angle = sin(t * 10 * pi) * 0.05 * e;
-          case 'twirl':
-            angle = t * 2 * pi;
-            scale = 1 - 0.12 * e;
-            pivot = Alignment.center;
-        }
-        return Transform(
-          alignment: pivot,
-          transform: Matrix4.identity()
-            ..translateByDouble(dx * size.width, dy * size.height, 0, 1)
-            ..rotateZ(angle)
-            ..scaleByDouble(scale, scale, 1, 1),
-          child: child,
-        );
-      },
-    );
-  }
+      old.mood != mood ||
+      old.dark != dark ||
+      old.character != character ||
+      old.danceId != danceId ||
+      old.danceLoop != danceLoop ||
+      !listEquals(old.outfits, outfits);
 }

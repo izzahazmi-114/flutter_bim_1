@@ -16,6 +16,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'mascot_render.dart';
+
 String _day(int offset) {
   final t = DateTime.now();
   final d = DateTime(t.year, t.month, t.day + offset);
@@ -38,6 +40,43 @@ Sign _sign(String label, SignMode mode, [String? topic]) =>
 
 void main() {
   group('shop', () {
+    test('new collection buys, mixes and persists with unique catalog ids', () async {
+      expect(ShopItem.all.map((item) => item.id).toSet().length, ShopItem.all.length);
+      final data = await _reset({
+        'xpDays': jsonEncode({'2020-01-01': 10000}),
+      });
+      const ids = [
+        'froghat',
+        'dragonhorns',
+        'starglasses',
+        'satchel',
+        'cometcuff',
+        'moonboots',
+        'fireflies',
+        'dragon',
+        'candy',
+        'jungle',
+        'koi',
+        'arcade',
+        'orbit',
+        'dragonscale',
+      ];
+      for (final id in ids) {
+        expect(data.buy(_item(id)), isTrue, reason: id);
+      }
+      expect(wornOutfits.value, ['moonboots', 'fireflies', 'dragon']);
+      data.takeOff(OutfitSlot.costume);
+      expect(wornOutfits.value, ['dragonhorns', 'starglasses', 'satchel', 'cometcuff', 'moonboots', 'fireflies']);
+      await data.init(await SharedPreferences.getInstance());
+      for (final id in ids) {
+        expect(data.owns(_item(id)), isTrue, reason: '$id survives reload');
+      }
+      expect(data.worn(ShopKind.frame)?.id, 'dragonscale');
+      expect(data.wornIn(OutfitSlot.head)?.id, 'dragonhorns');
+      expect(data.coins, 10000 - ids.map((id) => _item(id).price).reduce((a, b) => a + b));
+      expect(Leaderboard.rowFor('u', 'Me', null), containsPair('frame', 'dragonscale'));
+    });
+
     test('coins come from XP, and spending them keeps the XP', () async {
       final data = await _reset({
         'xpDays': jsonEncode({'2020-01-01': 400}),
@@ -263,38 +302,31 @@ void main() {
     });
 
     testWidgets('tapping Bimo plays his dance; others just wave', (tester) async {
-      Matrix4? moved() {
-        final t = find.descendant(of: find.byType(Mascot), matching: find.byType(Transform));
-        for (final e in t.evaluate()) {
-          final m = (e.widget as Transform).transform;
-          if (m != Matrix4.identity()) return m;
-        }
-        return null;
-      }
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Center(child: Mascot(size: 120, dance: 'hop')),
-        ),
-      );
-      expect(moved(), isNull);
-      await tester.tap(find.byType(Mascot));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(moved(), isNotNull, reason: 'hopping');
-      await tester.pump(const Duration(seconds: 2));
-      expect(moved(), isNull, reason: 'back at rest');
-
-      await tester.pumpWidget(
-        const MaterialApp(
-          home: Center(
-            child: Mascot(size: 120, character: MascotCharacter.bima, dance: 'hop'),
+      for (final character in [MascotCharacter.bimo, MascotCharacter.bima]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: ValueKey(character),
+            home: Row(
+              children: [
+                Mascot(size: 120, character: character, dance: 'hop'),
+                Mascot(size: 120, character: character, dance: ''),
+              ],
+            ),
           ),
-        ),
-      );
-      await tester.tap(find.byType(Mascot));
-      await tester.pump(const Duration(milliseconds: 200));
-      expect(moved(), isNull, reason: 'only Bimo dances');
+        );
+        expect(await mascotPixels(tester), orderedEquals(await mascotPixels(tester, index: 1)));
+        await tester.tap(find.byType(Mascot).at(0));
+        await tester.tap(find.byType(Mascot).at(1));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 200));
+        final wave = await mascotPixels(tester, index: 1);
+        expect(
+          await mascotPixels(tester),
+          character == MascotCharacter.bimo ? isNot(orderedEquals(wave)) : orderedEquals(wave),
+        );
+        await tester.pump(const Duration(milliseconds: 1700));
+        expect(await mascotPixels(tester), orderedEquals(await mascotPixels(tester, index: 1)), reason: 'back at rest');
+      }
       await tester.pumpWidget(const SizedBox());
     });
 
