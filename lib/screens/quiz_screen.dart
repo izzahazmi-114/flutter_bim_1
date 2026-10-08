@@ -49,10 +49,19 @@ extension QuizTypeStyle on QuizType {
 
 class QuizScreen extends StatefulWidget {
   /// [mode] null = all categories (not for the camera quiz).
-  const QuizScreen({super.key, required this.type, this.mode}) : assert(type != QuizType.camera || mode != null);
+  const QuizScreen({super.key, required this.type, this.mode, this.signs, this.checkpoint})
+    : assert(type != QuizType.camera || mode != null);
 
   final QuizType type;
   final SignMode? mode;
+
+  /// Ask about these signs only (e.g. a learning path unit); wrong answers
+  /// still come from all signs of the same kind.
+  final List<Sign>? signs;
+
+  /// Learning path checkpoint this quiz is for: passed at
+  /// [UserData.checkpointPass]% or more.
+  final String? checkpoint;
 
   static String quizId(QuizType type, SignMode? mode) => '${type.name}:${mode?.name ?? 'all'}';
 
@@ -95,17 +104,20 @@ class _QuizScreenState extends State<QuizScreen> {
       });
       return;
     }
+    final only = widget.signs;
+    final modes = only?.map((s) => s.mode).toSet();
     final pool = [
       for (final s in all)
-        if ((widget.mode == null || s.mode == widget.mode) &&
+        if ((modes != null ? modes.contains(s.mode) : widget.mode == null || s.mode == widget.mode) &&
             // The camera quiz can only ask for signs the model can detect.
             (widget.type == QuizType.picture || s.recognizable))
           s,
     ];
+    final asked = only == null ? pool : [for (final s in only) if (pool.any((p) => p.key == s.key)) s];
     final n = widget.type == QuizType.picture ? QuizScreen.pictureQuestions : QuizScreen.cameraQuestions;
     // The picture quiz shows the sign's picture, so skip words without one.
     final questions = [
-      for (final s in pool)
+      for (final s in asked)
         if (widget.type == QuizType.camera || s.hasImage) s,
     ]..shuffle(_random);
     if (widget.type == QuizType.camera) {
@@ -156,7 +168,15 @@ class _QuizScreenState extends State<QuizScreen> {
     final percent = (correct * 100 / _results.length).round();
     final review = widget.type == QuizType.review;
     if (review) UserData.instance.recordReview(correct: correct);
-    final newBest = !review && UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
+    final checkpoint = widget.checkpoint;
+    // Checkpoints have no best score of their own.
+    final newBest =
+        !review &&
+        checkpoint == null &&
+        UserData.instance.recordScore(QuizScreen.quizId(widget.type, widget.mode), percent);
+    if (checkpoint != null) UserData.instance.recordCheckpointQuiz(percent);
+    final passed = checkpoint != null && percent >= UserData.checkpointPass;
+    final firstPass = passed && UserData.instance.passCheckpoint(checkpoint);
     Sfx.play(percent >= 50 ? Sound.complete : Sound.wrong);
     Navigator.of(context).pushReplacement(
       MaterialPageRoute(
@@ -166,6 +186,9 @@ class _QuizScreenState extends State<QuizScreen> {
           questions: _questions,
           results: List.of(_results),
           newBest: newBest,
+          signs: widget.signs,
+          checkpoint: checkpoint,
+          firstPass: firstPass,
         ),
       ),
     );
@@ -814,6 +837,9 @@ class QuizResultScreen extends StatelessWidget {
     required this.questions,
     required this.results,
     required this.newBest,
+    this.signs,
+    this.checkpoint,
+    this.firstPass = false,
   });
 
   final QuizType type;
@@ -821,6 +847,13 @@ class QuizResultScreen extends StatelessWidget {
   final List<Sign> questions;
   final List<bool> results;
   final bool newBest;
+
+  /// For "Try again" on a learning path checkpoint.
+  final List<Sign>? signs;
+  final String? checkpoint;
+
+  /// The checkpoint was passed for the first time just now (bonus XP).
+  final bool firstPass;
 
   @override
   Widget build(BuildContext context) {
@@ -856,7 +889,12 @@ class QuizResultScreen extends StatelessWidget {
                   ),
                 ],
               ),
-              XpChip(type == QuizType.review ? UserData.reviewXp(correct) : UserData.quizXp(percent)),
+              if (checkpoint != null) _CheckpointBanner(passed: percent >= UserData.checkpointPass),
+              XpChip(
+                type == QuizType.review
+                    ? UserData.reviewXp(correct)
+                    : UserData.quizXp(percent) + (firstPass ? UserData.checkpointXp : 0),
+              ),
               if (newBest)
                 const Padding(
                   padding: EdgeInsets.only(top: 8),
@@ -879,7 +917,7 @@ class QuizResultScreen extends StatelessWidget {
                   icon: Icons.replay_rounded,
                   onPressed: () => Navigator.of(context).pushReplacement(
                     MaterialPageRoute(
-                      builder: (_) => QuizScreen(type: type, mode: mode),
+                      builder: (_) => QuizScreen(type: type, mode: mode, signs: signs, checkpoint: checkpoint),
                     ),
                   ),
                 ),
@@ -896,6 +934,37 @@ class QuizResultScreen extends StatelessWidget {
             ],
           ),
           if (great) const Positioned.fill(child: IgnorePointer(child: Confetti(pieces: 50))),
+        ],
+      ),
+    );
+  }
+}
+
+/// A learning path checkpoint: passed (next unit open), or the score needed.
+class _CheckpointBanner extends StatelessWidget {
+  const _CheckpointBanner({required this.passed});
+
+  final bool passed;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = passed ? const Color(0xFF16A34A) : const Color(0xFFF97316);
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(16)),
+      child: Row(
+        children: [
+          Text(passed ? '🏆' : '💪', style: const TextStyle(fontSize: 28)),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              passed
+                  ? 'Checkpoint passed! The next unit on your path is open.'
+                  : 'Score ${UserData.checkpointPass}% or more to pass the checkpoint. Practise and try again!',
+              style: TextStyle(color: color, fontWeight: FontWeight.w800),
+            ),
+          ),
         ],
       ),
     );

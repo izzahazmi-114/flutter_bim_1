@@ -11,6 +11,7 @@ import 'package:bim_app/services/classes.dart';
 import 'package:bim_app/services/leaderboard.dart';
 import 'package:bim_app/services/user_data.dart';
 import 'package:bim_app/theme/app_theme.dart';
+import 'package:bim_app/widgets/mascot.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -47,29 +48,55 @@ void main() {
       expect(data.coins, 250);
       expect(data.totalXp, 400);
       expect(data.owns(_item('sunglasses')), isTrue);
-      expect(data.worn(ShopKind.outfit)?.id, 'sunglasses', reason: 'worn once bought');
-      expect(wornOutfit.value, 'sunglasses');
+      expect(data.wornIn(OutfitSlot.face)?.id, 'sunglasses', reason: 'worn once bought');
+      expect(wornOutfits.value, ['sunglasses']);
       expect(data.buy(_item('sunglasses')), isFalse, reason: 'already owned');
     });
 
-    test('one of each kind is worn; taking off and switching', () async {
+    test('outfits mix and match, one per slot; a costume covers some', () async {
       final data = await _reset({
-        'xpDays': jsonEncode({'2020-01-01': 1000}),
+        'xpDays': jsonEncode({'2020-01-01': 3000}),
       });
       data.buy(_item('bowtie'));
       data.buy(_item('crown'));
-      expect(data.worn(ShopKind.outfit)?.id, 'crown');
-      data.wear(ShopKind.outfit, _item('bowtie'));
-      expect(wornOutfit.value, 'bowtie');
+      data.buy(_item('sneakers'));
+      data.buy(_item('sparkles'));
+      expect(wornOutfits.value, ['crown', 'bowtie', 'sneakers', 'sparkles']);
+      data.buy(_item('cap'));
+      expect(data.wornIn(OutfitSlot.head)?.id, 'cap', reason: 'one hat at a time');
+      // A costume hides head and palm items but keeps shoes and effects...
+      data.buy(_item('cape'));
+      expect(wornOutfits.value, ['sneakers', 'sparkles', 'cape']);
+      // ...which come back when it's taken off.
+      data.takeOff(OutfitSlot.costume);
+      expect(wornOutfits.value, ['cap', 'bowtie', 'sneakers', 'sparkles']);
+      // Putting on a hat takes the costume off.
+      data.wear(ShopKind.outfit, _item('cape'));
+      data.wear(ShopKind.outfit, _item('crown'));
+      expect(data.wornIn(OutfitSlot.costume), isNull);
+      // Original Bimo: everything off.
       data.wear(ShopKind.outfit, null);
-      expect(wornOutfit.value, isNull);
+      expect(wornOutfits.value, isEmpty);
       data.wear(ShopKind.outfit, _item('partyhat'));
-      expect(data.worn(ShopKind.outfit), isNull, reason: 'not owned');
+      expect(data.wornIn(OutfitSlot.head), isNull, reason: 'not owned');
       data.buy(_item('rose'));
       expect(wornTheme.value, 'rose');
       expect(Leaderboard.rowFor('u', 'Me', null)['frame'], isNull);
       data.buy(_item('gold'));
       expect(Leaderboard.rowFor('u', 'Me', null), containsPair('frame', 'gold'));
+    });
+
+    test('a dance is used one at a time; tapping Bimo plays it', () async {
+      final data = await _reset({
+        'xpDays': jsonEncode({'2020-01-01': 1000}),
+      });
+      expect(wornDance.value, isNull);
+      expect(data.buy(_item('joget')), isTrue);
+      expect(wornDance.value, 'joget');
+      data.buy(_item('robot'));
+      expect(data.worn(ShopKind.dance)?.id, 'robot');
+      data.wear(ShopKind.dance, null);
+      expect(wornDance.value, isNull, reason: 'back to just a wave');
     });
 
     test('at most two streak freezes', () async {
@@ -117,13 +144,15 @@ void main() {
         'stats': {'coinsSpent': 50},
       });
       expect(data.owns(_item('bowtie')), isTrue);
-      expect(data.worn(ShopKind.outfit)?.id, 'crown');
+      expect(data.wornIn(OutfitSlot.head)?.id, 'crown');
+      // An old single 'outfit' moves to its slot.
+      expect(data.wornIn(OutfitSlot.palm)?.id, 'bowtie');
       expect(data.worn(ShopKind.frame)?.id, 'ocean');
       expect(data.toJson()['frozenDays'], contains('2020-02-02'));
       expect(data.coins, 500, reason: 'the higher amount spent is kept');
       data.clear();
       expect(data.owns(_item('crown')), isFalse);
-      expect(wornOutfit.value, isNull);
+      expect(wornOutfits.value, isEmpty);
     });
   });
 
@@ -182,6 +211,21 @@ void main() {
       await tester.pump(const Duration(milliseconds: 500));
     }
 
+    /// Scrolls the shop (up or down) until [text] is on screen.
+    Future<void> show(WidgetTester tester, String text) async {
+      final f = find.text(text);
+      final list = find.byType(Scrollable).first;
+      if (f.evaluate().isEmpty) {
+        try {
+          await tester.scrollUntilVisible(f, 300, scrollable: list, maxScrolls: 80);
+        } on StateError {
+          await tester.scrollUntilVisible(f, -300, scrollable: list, maxScrolls: 80);
+        }
+      }
+      await tester.ensureVisible(f);
+      await tester.pump(const Duration(milliseconds: 300));
+    }
+
     testWidgets('buy an outfit in the shop, then take it off', (tester) async {
       final data = await tester.runAsync(
         () => _reset({
@@ -190,25 +234,68 @@ void main() {
       );
       await pump(tester, const ShopScreen());
       expect((tester.widget<Text>(find.byKey(const ValueKey('coins')))).data, '🪙 300');
+      await show(tester, 'Sunglasses');
       await tester.tap(find.text('Sunglasses'));
       await tester.pump(const Duration(milliseconds: 500));
       await tester.tap(find.text('Buy'));
       await tester.pump(const Duration(seconds: 1));
       expect(data!.owns(_item('sunglasses')), isTrue);
       expect(find.text('✓ Wearing'), findsOneWidget);
+      // Back to the original look with the free card.
+      await show(tester, 'Original Bimo');
+      expect(find.text('Wear · Free'), findsOneWidget);
+      await tester.tap(find.text('Original Bimo'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(data.wornIn(OutfitSlot.face), isNull);
+      expect(find.text('✓ Wearing'), findsOneWidget, reason: 'the original card');
+      await show(tester, 'Sunglasses');
       await tester.tap(find.text('Sunglasses'));
       await tester.pump(const Duration(milliseconds: 300));
-      expect(data.worn(ShopKind.outfit), isNull);
+      expect(data.wornIn(OutfitSlot.face)?.id, 'sunglasses', reason: 'owned: wear again, free');
       // Not enough coins for the crown: no dialog, just a message.
-      await tester.scrollUntilVisible(find.text('Crown'), 200, scrollable: find.byType(Scrollable).first);
-      await tester.ensureVisible(find.text('Crown'));
-      await tester.pump(const Duration(milliseconds: 300));
+      await show(tester, 'Crown');
       await tester.tap(find.text('Crown'));
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Buy'), findsNothing);
       expect(find.textContaining('more coins'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
       await tester.pump(const Duration(seconds: 3));
+    });
+
+    testWidgets('tapping Bimo plays his dance; others just wave', (tester) async {
+      Matrix4? moved() {
+        final t = find.descendant(of: find.byType(Mascot), matching: find.byType(Transform));
+        for (final e in t.evaluate()) {
+          final m = (e.widget as Transform).transform;
+          if (m != Matrix4.identity()) return m;
+        }
+        return null;
+      }
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(child: Mascot(size: 120, dance: 'hop')),
+        ),
+      );
+      expect(moved(), isNull);
+      await tester.tap(find.byType(Mascot));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(moved(), isNotNull, reason: 'hopping');
+      await tester.pump(const Duration(seconds: 2));
+      expect(moved(), isNull, reason: 'back at rest');
+
+      await tester.pumpWidget(
+        const MaterialApp(
+          home: Center(
+            child: Mascot(size: 120, character: MascotCharacter.bima, dance: 'hop'),
+          ),
+        ),
+      );
+      await tester.tap(find.byType(Mascot));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(moved(), isNull, reason: 'only Bimo dances');
+      await tester.pumpWidget(const SizedBox());
     });
 
     testWidgets('friends and classes ask guests to log in', (tester) async {

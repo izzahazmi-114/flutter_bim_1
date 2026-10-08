@@ -14,7 +14,7 @@ import 'recognize_screen.dart';
 /// practise with the camera. A correct practise marks the sign as learned.
 /// "Test me" hides the answer until the card is tapped.
 class LessonScreen extends StatefulWidget {
-  const LessonScreen({super.key, required this.mode, this.topic, this.startAt});
+  const LessonScreen({super.key, required this.mode, this.topic, this.startAt, this.signs, this.title});
 
   final SignMode mode;
 
@@ -24,14 +24,20 @@ class LessonScreen extends StatefulWidget {
   /// Open on this sign (e.g. "Continue learning"); null = first sign.
   final Sign? startAt;
 
+  /// Just these signs (a learning path lesson), instead of a category.
+  final List<Sign>? signs;
+  final String? title;
+
   @override
   State<LessonScreen> createState() => _LessonScreenState();
 }
 
 class _LessonScreenState extends State<LessonScreen> {
-  late final Future<List<Sign>> _signs = SignRepository.instance
-      .byMode(widget.mode)
-      .then((all) => widget.topic == null ? all : all.where((s) => s.topicTitle == widget.topic).toList());
+  late final Future<List<Sign>> _signs = widget.signs != null
+      ? Future.value(widget.signs)
+      : SignRepository.instance
+            .byMode(widget.mode)
+            .then((all) => widget.topic == null ? all : all.where((s) => s.topicTitle == widget.topic).toList());
   final _strip = ScrollController();
   PageController? _pages;
   int _index = 0;
@@ -103,7 +109,7 @@ class _LessonScreenState extends State<LessonScreen> {
           return Column(
             children: [
               _Header(
-                title: widget.topic ?? widget.mode.title,
+                title: widget.title ?? widget.topic ?? widget.mode.title,
                 style: style,
                 signs: signs,
                 testMode: _testMode,

@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/learning_path.dart';
 import '../models/shop_item.dart';
 import '../models/sign.dart';
 import 'app_settings.dart';
@@ -66,6 +67,7 @@ class UserData extends ChangeNotifier {
   late Set<String> _owned;
   late Map<String, String> _equipped;
   late Set<String> _frozenDays;
+  late Set<String> _checkpoints;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -91,7 +93,9 @@ class UserData extends ChangeNotifier {
     _goalDays = (prefs.getStringList('goalDays') ?? []).toSet();
     _owned = (prefs.getStringList('owned') ?? []).toSet();
     _equipped = (jsonDecode(prefs.getString('equipped') ?? '{}') as Map<String, dynamic>).cast<String, String>();
+    _migrateOutfit();
     _frozenDays = (prefs.getStringList('frozenDays') ?? []).toSet();
+    _checkpoints = (prefs.getStringList('checkpoints') ?? []).toSet();
     _scheduleUnreviewed();
     _showWorn();
     _useFreezes();
@@ -122,6 +126,59 @@ class UserData extends ChangeNotifier {
       if (!_reviews.containsKey(s.key)) _setReview(s.key, 1);
       notifyListeners();
     }
+  }
+
+  /// Signs the user already knows (from the placement quiz): learned, but
+  /// without XP, so skipping ahead doesn't climb the leaderboard. Reviews
+  /// start a few days out.
+  void markKnown(Iterable<Sign> signs) {
+    var changed = false;
+    for (final s in signs) {
+      if (!_learned.add(s.key)) continue;
+      changed = true;
+      if (!_reviews.containsKey(s.key)) _setReview(s.key, 2);
+    }
+    if (!changed) return;
+    _prefs.setStringList('learned', _learned.toList());
+    notifyListeners();
+  }
+
+  // ---- Learning path ----------------------------------------------------------
+
+  static const checkpointXp = 20;
+
+  /// Score needed to pass a checkpoint quiz.
+  static const checkpointPass = 80;
+
+  bool passedCheckpoint(String id) => _checkpoints.contains(id);
+
+  int get checkpointsPassed => _checkpoints.length;
+
+  /// Marks a checkpoint passed ([xp]: give the bonus). Returns false if it
+  /// already was.
+  bool passCheckpoint(String id, {bool xp = true}) {
+    if (!_checkpoints.add(id)) return false;
+    _prefs.setStringList('checkpoints', _checkpoints.toList());
+    if (xp) {
+      recordActivity();
+      _addXp(checkpointXp, save: false);
+    }
+    notifyListeners();
+    return true;
+  }
+
+  /// A lesson is done when all its signs are learned; a checkpoint when
+  /// passed (or, if none of its signs has a picture to quiz on, when they're
+  /// all learned).
+  bool isStepDone(PathStep step) {
+    if (!step.isCheckpoint) return step.signs.every(isLearned);
+    return passedCheckpoint(step.id) || (!step.signs.any((s) => s.hasImage) && step.signs.every(isLearned));
+  }
+
+  /// Index of the first step not done yet ([steps].length when all are).
+  int currentStep(List<PathStep> steps) {
+    final i = steps.indexWhere((s) => !isStepDone(s));
+    return i < 0 ? steps.length : i;
   }
 
   // ---- Review (spaced repetition) -------------------------------------------
@@ -260,6 +317,14 @@ class UserData extends ChangeNotifier {
   int? bestScore(String quizId) => _bestScores[quizId];
 
   /// Saves the score and returns true if it is a new best.
+  /// A checkpoint quiz: quiz XP and stats, but no best score of its own.
+  void recordCheckpointQuiz(int percent) {
+    recordActivity();
+    _addXp(quizXp(percent));
+    _bumpStat('quizzes');
+    if (percent == 100) _bumpStat('perfectQuizzes');
+  }
+
   bool recordScore(String quizId, int percent) {
     recordActivity();
     _addXp(quizXp(percent));
@@ -814,8 +879,27 @@ class UserData extends ChangeNotifier {
 
   bool owns(ShopItem item) => _owned.contains(item.id);
 
-  /// The item of [kind] being worn, if any.
+  /// The frame or app colour being used, if any. (Outfits: see [wornIn].)
   ShopItem? worn(ShopKind kind) => ShopItem.byId(_equipped[kind.name]);
+
+  static String _slotKey(OutfitSlot slot) => 'outfit:${slot.name}';
+
+  /// The outfit worn in [slot], if any (even if a costume hides it).
+  ShopItem? wornIn(OutfitSlot slot) => ShopItem.byId(_equipped[_slotKey(slot)]);
+
+  /// Whether [item] is being worn or used.
+  bool isWearing(ShopItem item) =>
+      item.kind == ShopKind.outfit ? _equipped[_slotKey(item.slot!)] == item.id : _equipped[item.kind.name] == item.id;
+
+  /// The outfits showing on Bimo: a costume hides the head, face, palm and
+  /// wrist items (they come back when it's taken off).
+  List<String> get visibleOutfits {
+    final costume = wornIn(OutfitSlot.costume) != null;
+    return [
+      for (final slot in OutfitSlot.values)
+        if (!(costume && slot.underCostume)) ?_equipped[_slotKey(slot)],
+    ];
+  }
 
   int get freezesLeft => max(0, stat('freezesBought') - stat('freezesUsed'));
 
@@ -831,23 +915,52 @@ class UserData extends ChangeNotifier {
     } else {
       _owned.add(item.id);
       _prefs.setStringList('owned', _owned.toList());
-      _equipped[item.kind.name] = item.id;
+      _put(item);
       _saveEquipped();
     }
     _saveStats();
     return true;
   }
 
-  /// Wears [item] (already bought), or takes off whatever of [kind] is worn.
+  /// Wears [item] (already bought), or takes off whatever of [kind] is worn
+  /// (for outfits: everything, back to the original Bimo).
   void wear(ShopKind kind, ShopItem? item) {
     if (item != null && !owns(item)) return;
-    if (item == null) {
-      _equipped.remove(kind.name);
+    if (item != null) {
+      _put(item);
+    } else if (kind == ShopKind.outfit) {
+      _equipped.removeWhere((k, _) => k.startsWith('outfit:'));
     } else {
-      _equipped[kind.name] = item.id;
+      _equipped.remove(kind.name);
     }
     _saveEquipped();
     notifyListeners();
+  }
+
+  /// Takes off the outfit in [slot].
+  void takeOff(OutfitSlot slot) {
+    _equipped.remove(_slotKey(slot));
+    _saveEquipped();
+    notifyListeners();
+  }
+
+  void _put(ShopItem item) {
+    final slot = item.slot;
+    if (slot == null) {
+      _equipped[item.kind.name] = item.id;
+      return;
+    }
+    _equipped[_slotKey(slot)] = item.id;
+    // Putting on a hat (say) takes the costume off, so it shows.
+    if (slot.underCostume) _equipped.remove(_slotKey(OutfitSlot.costume));
+  }
+
+  /// Older versions wore one outfit under 'outfit': move it to its slot.
+  void _migrateOutfit() {
+    final old = ShopItem.byId(_equipped.remove('outfit'));
+    if (old?.slot case final slot?) _equipped.putIfAbsent(_slotKey(slot), () => old!.id);
+    // Items no longer sold (or unknown) are dropped.
+    _equipped.removeWhere((k, v) => k.startsWith('outfit:') && ShopItem.byId(v) == null);
   }
 
   void _saveEquipped() {
@@ -856,8 +969,9 @@ class UserData extends ChangeNotifier {
   }
 
   void _showWorn() {
-    wornOutfit.value = _equipped[ShopKind.outfit.name];
+    wornOutfits.value = visibleOutfits;
     wornTheme.value = _equipped[ShopKind.theme.name];
+    wornDance.value = _equipped[ShopKind.dance.name];
   }
 
   /// Covers missed days since the streak's last day with streak freezes, if
@@ -871,7 +985,11 @@ class UserData extends ChangeNotifier {
     }
     if (last == null) return;
     final missed = [
-      for (var d = DateTime(last.year, last.month, last.day + 1); d.isBefore(today); d = DateTime(d.year, d.month, d.day + 1))
+      for (
+        var d = DateTime(last.year, last.month, last.day + 1);
+        d.isBefore(today);
+        d = DateTime(d.year, d.month, d.day + 1)
+      )
         _dayKey(d),
     ];
     if (missed.isEmpty || missed.length > freezesLeft) return;
@@ -898,6 +1016,7 @@ class UserData extends ChangeNotifier {
     'owned': _owned.toList(),
     'equipped': _equipped,
     'frozenDays': _frozenDays.toList(),
+    'checkpoints': _checkpoints.toList(),
   };
 
   /// Combines [json] with what is on the phone, keeping the most of both:
@@ -919,10 +1038,12 @@ class UserData extends ChangeNotifier {
     _goalDays.addAll(strings('goalDays'));
     _owned.addAll(strings('owned'));
     _frozenDays.addAll(strings('frozenDays'));
+    _checkpoints.addAll(strings('checkpoints'));
     // What's worn on this phone wins; the account fills in the rest.
     ((json['equipped'] as Map?) ?? const {}).forEach((k, v) {
       if (v is String) _equipped.putIfAbsent(k as String, () => v);
     });
+    _migrateOutfit();
     // Per sign, the most recently answered schedule wins.
     ((json['reviews'] as Map?) ?? const {}).forEach((k, v) {
       final r = ReviewState.fromJson((v as Map).cast<String, dynamic>());
@@ -955,6 +1076,7 @@ class UserData extends ChangeNotifier {
     _owned.clear();
     _equipped.clear();
     _frozenDays.clear();
+    _checkpoints.clear();
     _goalJustReached = false;
     _prefs.remove('puzzleStreak');
     _prefs.remove('countedDuels');
@@ -974,7 +1096,8 @@ class UserData extends ChangeNotifier {
       ..setStringList('goalDays', _goalDays.toList())
       ..setStringList('owned', _owned.toList())
       ..setString('equipped', jsonEncode(_equipped))
-      ..setStringList('frozenDays', _frozenDays.toList());
+      ..setStringList('frozenDays', _frozenDays.toList())
+      ..setStringList('checkpoints', _checkpoints.toList());
     _showWorn();
     _saveReviews();
     notifyListeners();

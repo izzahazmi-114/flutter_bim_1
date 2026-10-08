@@ -21,7 +21,9 @@ import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
 import 'friends_screen.dart';
 import 'history_screen.dart';
+import 'learning_path_screen.dart';
 import 'login_screen.dart';
+import 'onboarding_screen.dart';
 import 'shop_screen.dart';
 
 /// Profile (guest or logged-in learner) and settings.
@@ -104,6 +106,20 @@ class ProfileScreen extends StatelessWidget {
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LoginScreen())),
               ),
+            ListTile(
+              leading: const Icon(Icons.map_outlined),
+              title: const Text('Learning path'),
+              subtitle: const Text('Step by step, with checkpoints'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LearningPathScreen())),
+            ),
+            ListTile(
+              leading: const Icon(Icons.help_outline_rounded),
+              title: const Text('How to use the app'),
+              subtitle: const Text('Camera tips and the placement quiz'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const OnboardingScreen())),
+            ),
             ListTile(
               leading: const Icon(Icons.star_outline),
               title: const Text('Favorites'),

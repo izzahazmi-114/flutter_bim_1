@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../models/shop_item.dart';
@@ -60,6 +61,9 @@ class MascotController {
   /// Waves the thumb (Kancil wiggles his ears).
   void wave() => _state?._play(_state!._wave);
 
+  /// Bimo's dance from the shop (or a wave without one).
+  void dance() => _state?._tapped();
+
   /// Blinks once (Bimo also blinks by itself every few seconds).
   void blink() => _state?._blinkOnce();
 }
@@ -79,12 +83,25 @@ class Mascot extends StatefulWidget {
     this.controller,
     this.celebrateOnStart = false,
     this.outfit,
+    this.outfits,
+    this.dance,
+    this.danceLoop = false,
   });
 
   final MascotCharacter character;
 
-  /// Bimo's outfit from the shop: null = what the player wears, '' = none.
+  /// Show just this shop outfit ('' = none) instead of what the player wears.
   final String? outfit;
+
+  /// Show these shop outfits (one per slot) instead of what the player wears.
+  final List<String>? outfits;
+
+  /// Dance when tapped: a shop dance id ('' = just wave), or null for the
+  /// one the player uses.
+  final String? dance;
+
+  /// Keep dancing (shop previews).
+  final bool danceLoop;
   final MascotMood mood;
 
   /// Height in logical pixels (width is 5/6 of it).
@@ -106,6 +123,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   );
   late final _celebrate = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   late final _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
+  late final _dance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
   Timer? _blinkTimer;
   final _random = Random();
 
@@ -126,6 +144,20 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     } else if (!_bob.isAnimating) {
       _bob.repeat();
     }
+    if (widget.danceLoop && !_dance.isAnimating && !MediaQuery.disableAnimationsOf(context)) _dance.repeat();
+  }
+
+  /// The dance Bimo does: his own, or the player's.
+  String? get _danceId {
+    if (widget.character != MascotCharacter.bimo) return null;
+    final id = widget.dance ?? wornDance.value;
+    return id == null || id.isEmpty ? null : id;
+  }
+
+  /// A tap: Bimo dances (if he has a dance), and always waves.
+  void _tapped() {
+    if (_danceId != null && !widget.danceLoop) _dance.forward(from: 0);
+    _play(_wave);
   }
 
   @override
@@ -165,6 +197,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     _blink.dispose();
     _celebrate.dispose();
     _wave.dispose();
+    _dance.dispose();
     super.dispose();
   }
 
@@ -172,22 +205,30 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Only Bimo dresses up (the player's mascot).
-    return ValueListenableBuilder<String?>(
-      valueListenable: wornOutfit,
+    return ValueListenableBuilder<List<String>>(
+      valueListenable: wornOutfits,
       builder: (context, worn, _) => GestureDetector(
-        onTap: () => _play(_wave),
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: Size(widget.size * 400 / 480, widget.size),
-            painter: _MascotPainter(
-              character: widget.character,
-              mood: widget.mood,
-              dark: dark,
-              bob: _bob,
-              blink: _blink,
-              celebrate: _celebrate,
-              wave: _wave,
-              outfit: widget.character == MascotCharacter.bimo ? (widget.outfit ?? worn) : null,
+        onTap: _tapped,
+        child: _Dancing(
+          dance: _danceId,
+          animation: _dance,
+          size: Size(widget.size * 400 / 480, widget.size),
+          child: RepaintBoundary(
+            child: CustomPaint(
+              size: Size(widget.size * 400 / 480, widget.size),
+              painter: _MascotPainter(
+                character: widget.character,
+                mood: widget.mood,
+                dark: dark,
+                bob: _bob,
+                blink: _blink,
+                celebrate: _celebrate,
+                wave: _wave,
+                outfits: widget.character != MascotCharacter.bimo
+                    ? const []
+                    : widget.outfits ??
+                          (widget.outfit == null ? worn : [if (widget.outfit!.isNotEmpty) widget.outfit!]),
+              ),
             ),
           ),
         ),
@@ -253,13 +294,15 @@ class _MascotPainter extends CustomPainter {
     required this.blink,
     required this.celebrate,
     required this.wave,
-    this.outfit,
+    this.outfits = const [],
   }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave]));
 
   final MascotCharacter character;
 
-  /// Shop outfit id (Bimo only), or null/'' for none.
-  final String? outfit;
+  /// Shop outfit ids (Bimo only), at most one per slot.
+  final List<String> outfits;
+
+  bool _wears(String id) => outfits.contains(id);
   final MascotMood mood;
   final bool dark;
   final Animation<double> bob, blink, celebrate, wave;
@@ -309,8 +352,13 @@ class _MascotPainter extends CustomPainter {
     if (character == MascotCharacter.kancil) {
       _kancil(canvas, celebrating ? c : null);
     } else {
+      // Behind everything: the glow and a superhero's cape.
+      if (_wears('glow')) _glow(canvas);
+      if (_wears('cape')) _cape(canvas);
       _legs(canvas);
       _hand(canvas, celebrating ? c : null);
+      // Palm accessories sit under the face.
+      _palmItems(canvas);
     }
     // The face, in Bimo's coordinates, moved onto this character.
     canvas.save();
@@ -327,8 +375,11 @@ class _MascotPainter extends CustomPainter {
     _face(canvas, celebrating: celebrating);
     if ((mood == MascotMood.sad || mood == MascotMood.oops) && !celebrating) _sweat(canvas);
     canvas.restore();
-    _outfit(canvas);
+    _frontItems(canvas, celebrating ? c : null);
     canvas.restore();
+    if (_wears('sparkles')) _twinkles(canvas);
+    if (_wears('bubbles')) _bubbles(canvas);
+    if (_wears('stars')) _orbitingStars(canvas);
 
     if (celebrating) {
       _sparkles(canvas, c);
@@ -356,21 +407,761 @@ class _MascotPainter extends CustomPainter {
 
   // ---- Shop outfits (Bimo, in bimo.svg coordinates) -----------------------------
 
-  void _outfit(Canvas canvas) {
-    switch (outfit) {
-      case 'sunglasses':
-        _sunglasses(canvas);
-      case 'bowtie':
-        _bowTie(canvas);
-      case 'partyhat':
-        _partyHat(canvas);
-      case 'headphones':
-        _headphones(canvas);
-      case 'bungaraya':
-        _hibiscus(canvas, const Offset(272, 214), 1);
-      case 'crown':
-        _crown(canvas);
+  void _palmItems(Canvas canvas) {
+    for (final id in outfits) {
+      switch (id) {
+        case 'bowtie':
+          _bowTie(canvas);
+        case 'scarf':
+          _scarf(canvas);
+        case 'medal':
+          _medal(canvas);
+        case 'pin':
+          _pin(canvas);
+        case 'sash':
+          _sash(canvas);
+        case 'chefhat':
+          _neckerchief(canvas);
+      }
     }
+  }
+
+  /// Over the face: face, wrist and head items, then costumes.
+  void _frontItems(Canvas canvas, double? celebrateT) {
+    for (final id in outfits) {
+      switch (id) {
+        case 'sunglasses':
+          _sunglasses(canvas);
+        case 'glasses':
+          _glasses(canvas);
+        case 'mask':
+          _mask(canvas);
+      }
+    }
+    for (final id in outfits) {
+      switch (id) {
+        case 'watch' || 'bracelet' || 'wristband' || 'bangle':
+          _onThumb(canvas, celebrateT, id);
+        case 'ring':
+          _ring(canvas);
+      }
+    }
+    for (final id in outfits) {
+      switch (id) {
+        case 'partyhat':
+          _partyHat(canvas);
+        case 'headphones':
+          _headphones(canvas);
+        case 'bungaraya':
+          _hibiscus(canvas, const Offset(272, 214), 1);
+        case 'crown':
+          _crown(canvas);
+        case 'songkok':
+          _songkok(canvas);
+        case 'gradcap':
+          _gradCap(canvas);
+        case 'flowers':
+          _flowerCrown(canvas);
+        case 'pirate':
+          _pirate(canvas);
+        case 'wizard':
+          _wizardHat(canvas);
+        case 'cap':
+          _cap(canvas);
+        case 'tophat':
+          _topHat(canvas);
+        case 'beanie':
+          _beanie(canvas);
+        case 'hardhat':
+          _hardHat(canvas);
+        // Costumes.
+        case 'cape':
+          _mask(canvas, color: const Color(0xFFDC2626));
+        case 'chefhat':
+          _chefHat(canvas);
+        case 'sherlock':
+          _sherlock(canvas);
+        case 'astronaut':
+          _astronaut(canvas);
+      }
+    }
+  }
+
+  // ---- Effects --------------------------------------------------------------------
+
+  /// A warm glow behind Bimo that breathes with the bob.
+  void _glow(Canvas canvas) {
+    final pulse = 0.85 + 0.15 * sin(bob.value * 2 * pi);
+    const c = Offset(200, 250);
+    final r = 210 * pulse;
+    canvas.drawCircle(
+      c,
+      r,
+      Paint()
+        ..shader = RadialGradient(colors: [const Color(0xFFFDE047).withValues(alpha: 0.75), const Color(0x00FDE047)])
+            .createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+  }
+
+  /// A four-point twinkle.
+  void _twinkle(Canvas canvas, Offset c, double r, Color color) {
+    final p = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+      ..close();
+    canvas.drawPath(p, _fill(color));
+  }
+
+  void _twinkles(Canvas canvas) {
+    for (final (i, (p, r)) in const [
+      (Offset(60, 120), 20.0),
+      (Offset(340, 84), 24.0),
+      (Offset(352, 320), 18.0),
+      (Offset(46, 330), 22.0),
+      (Offset(316, 196), 13.0),
+    ].indexed) {
+      final t = 0.5 + 0.5 * sin(bob.value * 2 * pi * 2 + i * 1.7);
+      _twinkle(canvas, p, r * (0.8 + 0.6 * t), Color.lerp(const Color(0xFFEAB308), const Color(0xFFFDE047), t)!);
+    }
+  }
+
+  void _bubbles(Canvas canvas) {
+    for (var i = 0; i < 6; i++) {
+      final t = (bob.value + i / 6) % 1;
+      final x = 50 + i * 60 + sin((t + i) * 2 * pi) * 10;
+      final y = 440 - t * 420;
+      final r = 9.0 + (i % 3) * 4;
+      final fade = sin(t * pi);
+      canvas.drawCircle(Offset(x, y), r, _fill(const Color(0xFFBAE6FD).withValues(alpha: 0.25 * fade)));
+      canvas.drawCircle(Offset(x, y), r, _stroke(const Color(0xFF38BDF8).withValues(alpha: 0.8 * fade), 2.5));
+      canvas.drawCircle(Offset(x - r * 0.35, y - r * 0.35), r * 0.22, _fill(Colors.white.withValues(alpha: fade)));
+    }
+  }
+
+  /// Three stars circling over Bimo's fingers.
+  void _orbitingStars(Canvas canvas) {
+    for (var i = 0; i < 3; i++) {
+      final a = bob.value * 2 * pi + i * 2 * pi / 3;
+      final p = Offset(200 + cos(a) * 150, 60 + sin(a) * 26);
+      final star = Path();
+      for (var k = 0; k < 10; k++) {
+        final len = k.isEven ? 16.0 : 7.0;
+        final b = -pi / 2 + k * pi / 5;
+        final q = p + Offset(cos(b) * len, sin(b) * len);
+        k == 0 ? star.moveTo(q.dx, q.dy) : star.lineTo(q.dx, q.dy);
+      }
+      canvas.drawPath(star..close(), _fill(const Color(0xFFFACC15)));
+      canvas.drawPath(star, _stroke(const Color(0xFFCA8A04), 2));
+    }
+  }
+
+  // ---- Wrist (on the thumb, Bimo's arm) -------------------------------------------
+
+  double _thumbAngle(double? celebrateT) {
+    var angle = -38 * pi / 180;
+    if (_waving) angle += sin(wave.value * 4 * pi) * 0.45 * (1 - wave.value);
+    if (celebrateT != null) angle += sin(celebrateT * 6 * pi) * 0.4;
+    return angle;
+  }
+
+  void _onThumb(Canvas canvas, double? celebrateT, String id) {
+    canvas.save();
+    canvas.translate(122, 300);
+    canvas.rotate(_thumbAngle(celebrateT));
+    canvas.translate(-122, -300);
+    // Across the thumb, near where it meets the palm.
+    const band = Rect.fromLTRB(97, 262, 147, 280);
+    switch (id) {
+      case 'watch':
+        canvas.drawRRect(RRect.fromRectAndRadius(band, const Radius.circular(6)), _fill(const Color(0xFF1F2937)));
+        canvas.drawCircle(const Offset(122, 271), 15, _fill(const Color(0xFF94A3B8)));
+        canvas.drawCircle(const Offset(122, 271), 11, _fill(const Color(0xFF0EA5E9)));
+        canvas.drawLine(const Offset(122, 271), const Offset(116, 266), _stroke(Colors.white, 2.5));
+        canvas.drawLine(const Offset(122, 271), const Offset(129, 265), _stroke(Colors.white, 2));
+      case 'bracelet':
+        const beads = [Color(0xFFEF4444), Color(0xFFF59E0B), Color(0xFF22C55E), Color(0xFF3B82F6), Color(0xFFA855F7)];
+        for (var i = 0; i < 5; i++) {
+          canvas.drawCircle(Offset(102 + i * 10.0, 271), 6.5, _fill(beads[i]));
+          canvas.drawCircle(Offset(100 + i * 10.0, 269), 2, _fill(Colors.white.withValues(alpha: 0.7)));
+        }
+      case 'wristband':
+        final rr = RRect.fromRectAndRadius(band.inflate(3), const Radius.circular(8));
+        canvas.drawRRect(rr, _fill(const Color(0xFF22C55E)));
+        canvas.drawRect(const Rect.fromLTRB(96, 268, 148, 274), _fill(Colors.white));
+        canvas.drawRRect(rr, _stroke(const Color(0xFF15803D), 3));
+      case 'bangle':
+        final rr = RRect.fromRectAndRadius(const Rect.fromLTRB(96, 265, 148, 277), const Radius.circular(6));
+        canvas.drawRRect(rr, _fill(const Color(0xFFFACC15)));
+        canvas.drawRRect(rr, _stroke(const Color(0xFFB45309), 2.5));
+        canvas.drawLine(
+          const Offset(104, 268),
+          const Offset(118, 268),
+          _stroke(Colors.white.withValues(alpha: 0.8), 2),
+        );
+    }
+    canvas.restore();
+  }
+
+  // ---- Palm -----------------------------------------------------------------------
+
+  /// A round "I love BIM" badge pinned to the palm.
+  void _pin(Canvas canvas) {
+    const c = Offset(140, 232);
+    canvas.drawCircle(c, 19, _fill(Colors.white));
+    canvas.drawCircle(c, 19, _stroke(const Color(0xFFE11D48), 4));
+    _heart(canvas, c + const Offset(0, 1), 0.5, const Color(0xFFF43F5E), const Color(0xFFBE123C));
+  }
+
+  /// A batik sash across the palm (the face is drawn over it).
+  void _sash(Canvas canvas) {
+    canvas.save();
+    canvas.clipRRect(RRect.fromLTRBR(106, 196, 296, 376, const Radius.circular(72)));
+    canvas.translate(201, 300);
+    canvas.rotate(28 * pi / 180);
+    const band = Rect.fromLTRB(-150, -18, 150, 18);
+    canvas.drawRect(band, _fill(const Color(0xFFB45309)));
+    for (var x = -150.0; x < 150; x += 24) {
+      canvas.drawCircle(Offset(x, 0), 6, _fill(const Color(0xFFFDE68A)));
+      canvas.drawCircle(Offset(x + 12, -10), 3, _fill(const Color(0xFF7C2D12)));
+      canvas.drawCircle(Offset(x + 12, 10), 3, _fill(const Color(0xFF7C2D12)));
+    }
+    canvas.drawLine(const Offset(-150, -18), const Offset(150, -18), _stroke(const Color(0xFF78350F), 3));
+    canvas.drawLine(const Offset(-150, 18), const Offset(150, 18), _stroke(const Color(0xFF78350F), 3));
+    canvas.restore();
+  }
+
+  /// The chef's red neckerchief (with the chef hat).
+  void _neckerchief(Canvas canvas) {
+    final tie = Path()
+      ..moveTo(150, 352)
+      ..quadraticBezierTo(201, 372, 252, 352)
+      ..lineTo(201, 392)
+      ..close();
+    canvas.drawPath(tie, _fill(const Color(0xFFDC2626)));
+    canvas.drawPath(tie, _stroke(const Color(0xFF991B1B), 3));
+    canvas.drawCircle(const Offset(201, 364), 7, _fill(const Color(0xFFB91C1C)));
+  }
+
+  // ---- More hats ------------------------------------------------------------------
+
+  void _beanie(Canvas canvas) {
+    const wool = Color(0xFFF97316);
+    canvas.save();
+    canvas.translate(198, 92);
+    canvas.rotate(-5 * pi / 180);
+    final dome = Path()
+      ..moveTo(-46, 0)
+      ..quadraticBezierTo(-46, -56, 0, -56)
+      ..quadraticBezierTo(46, -56, 46, 0)
+      ..close();
+    canvas.drawPath(dome, _fill(wool));
+    canvas.save();
+    canvas.clipPath(dome);
+    for (var x = -40.0; x <= 40; x += 10) {
+      canvas.drawLine(Offset(x, -60), Offset(x, 0), _stroke(const Color(0xFFEA580C), 3));
+    }
+    canvas.restore();
+    canvas.drawRRect(RRect.fromLTRBR(-50, -12, 50, 8, const Radius.circular(8)), _fill(const Color(0xFFFDBA74)));
+    canvas.drawCircle(const Offset(0, -60), 12, _fill(Colors.white));
+    canvas.drawCircle(const Offset(0, -60), 12, _stroke(const Color(0xFFCBD5E1), 2.5));
+    canvas.restore();
+  }
+
+  void _hardHat(Canvas canvas) {
+    const yellow = Color(0xFFFACC15);
+    const dark = Color(0xFFCA8A04);
+    canvas.save();
+    canvas.translate(196, 88);
+    canvas.rotate(-5 * pi / 180);
+    canvas.drawRRect(RRect.fromLTRBR(-58, -6, 58, 8, const Radius.circular(7)), _fill(yellow));
+    canvas.drawRRect(RRect.fromLTRBR(-58, -6, 58, 8, const Radius.circular(7)), _stroke(dark, 3));
+    final dome = Path()
+      ..moveTo(-44, -2)
+      ..quadraticBezierTo(-44, -56, 0, -56)
+      ..quadraticBezierTo(44, -56, 44, -2)
+      ..close();
+    canvas.drawPath(dome, _fill(yellow));
+    canvas.drawPath(dome, _stroke(dark, 3));
+    canvas.drawRRect(RRect.fromLTRBR(-7, -56, 7, -4, const Radius.circular(5)), _fill(const Color(0xFFFDE047)));
+    canvas.drawLine(const Offset(-26, -40), const Offset(-30, -12), _stroke(Colors.white.withValues(alpha: 0.6), 4));
+    canvas.restore();
+  }
+
+  // ---- Shoes ----------------------------------------------------------------------
+
+  /// A shoe at [x] ([shine] marks the toe side), or Bimo's own blue ones.
+  void _shoe(Canvas canvas, double x, double shine) {
+    final toe = shine < x ? -1.0 : 1.0;
+    String? shoes;
+    for (final id in outfits) {
+      if (const {'selipar', 'sneakers', 'boots', 'skates', 'goldshoes'}.contains(id)) shoes = id;
+    }
+    switch (shoes) {
+      case 'selipar':
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(x, 442), width: 58, height: 12),
+            const Radius.circular(6),
+          ),
+          _fill(const Color(0xFF2563EB)),
+        );
+        canvas.drawLine(Offset(x - 12, 436), Offset(x + toe * 6, 428), _stroke(Colors.white, 4));
+        canvas.drawLine(Offset(x + 12, 436), Offset(x + toe * 6, 428), _stroke(Colors.white, 4));
+      case 'sneakers':
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, 432), width: 56, height: 30), _fill(const Color(0xFFDC2626)));
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(x, 444), width: 60, height: 10),
+            const Radius.circular(5),
+          ),
+          _fill(Colors.white),
+        );
+        for (final dx in [-6.0, 4.0]) {
+          canvas.drawLine(Offset(x + dx, 422), Offset(x + dx + 6, 428), _stroke(Colors.white, 3));
+        }
+      case 'boots':
+        canvas.drawRRect(
+          RRect.fromLTRBR(x - 16, 398, x + 16, 440, const Radius.circular(8)),
+          _fill(const Color(0xFF92400E)),
+        );
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(x + toe * 10, 436), width: 50, height: 22),
+          _fill(const Color(0xFF92400E)),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(center: Offset(x + toe * 6, 446), width: 58, height: 8),
+            const Radius.circular(4),
+          ),
+          _fill(const Color(0xFF451A03)),
+        );
+        canvas.drawRect(Rect.fromLTRB(x - 16, 400, x + 16, 406), _fill(const Color(0xFFD97706)));
+      case 'skates':
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, 428), width: 54, height: 30), _fill(const Color(0xFFEC4899)));
+        canvas.drawRect(Rect.fromLTRB(x - 24, 438, x + 24, 444), _fill(const Color(0xFF64748B)));
+        for (final dx in [-16.0, 16.0]) {
+          canvas.drawCircle(Offset(x + dx, 448), 7, _fill(const Color(0xFFFACC15)));
+          canvas.drawCircle(Offset(x + dx, 448), 2.5, _fill(const Color(0xFF64748B)));
+        }
+      case 'goldshoes':
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(x, 434), width: 54, height: 28),
+          Paint()
+            ..shader = const LinearGradient(colors: [Color(0xFFFDE047), Color(0xFFF59E0B)])
+                .createShader(Rect.fromCenter(center: Offset(x, 434), width: 54, height: 28)),
+        );
+        _twinkle(canvas, Offset(shine, 426), 7, Colors.white);
+      default:
+        canvas.drawOval(Rect.fromCenter(center: Offset(x, 434), width: 52, height: 28), _fill(_look.shoe));
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(shine, 429), width: 18, height: 8),
+          _fill(Colors.white.withValues(alpha: 0.5)),
+        );
+    }
+  }
+
+  /// A superhero eye mask, with holes so the eyes still show.
+  void _mask(Canvas canvas, {Color color = const Color(0xFF1E293B)}) {
+    final dark = color;
+    // Ties at the back.
+    canvas.drawLine(const Offset(274, 268), const Offset(304, 254), _stroke(dark, 7));
+    canvas.drawLine(const Offset(274, 276), const Offset(302, 290), _stroke(dark, 7));
+    final mask = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRRect(RRect.fromLTRBR(124, 252, 278, 302, const Radius.circular(24)))
+      ..addOval(Rect.fromCenter(center: const Offset(168, 277), width: 40, height: 46))
+      ..addOval(Rect.fromCenter(center: const Offset(234, 277), width: 40, height: 46));
+    canvas.drawPath(mask, _fill(dark));
+    canvas.drawLine(const Offset(140, 262), const Offset(152, 258), _stroke(Colors.white.withValues(alpha: 0.3), 4));
+  }
+
+  /// A small five-petal flower.
+  void _flower(Canvas canvas, Offset c, Color petal, double r) {
+    for (var i = 0; i < 5; i++) {
+      final a = i * 2 * pi / 5 - pi / 2;
+      canvas.drawCircle(c + Offset(cos(a) * r * 0.6, sin(a) * r * 0.6), r * 0.55, _fill(petal));
+    }
+    canvas.drawCircle(c, r * 0.38, _fill(const Color(0xFFFACC15)));
+  }
+
+  /// A flower on top of every finger.
+  void _flowerCrown(Canvas canvas) {
+    const leaf = Color(0xFF22C55E);
+    for (final (c, petal) in const [
+      (Offset(135, 98), Color(0xFFF9A8D4)),
+      (Offset(179, 72), Colors.white),
+      (Offset(223, 82), Color(0xFFC4B5FD)),
+      (Offset(265, 114), Color(0xFFFDA4AF)),
+    ]) {
+      canvas.drawOval(Rect.fromCenter(center: c + const Offset(12, 8), width: 16, height: 8), _fill(leaf));
+      _flower(canvas, c, petal, 19);
+    }
+  }
+
+  void _pirate(Canvas canvas) {
+    const black = Color(0xFF111827);
+    // Eyepatch over one eye, strap across.
+    canvas.drawLine(const Offset(126, 250), const Offset(290, 266), _stroke(black, 5));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(168, 278), width: 42, height: 38), _fill(black));
+    // The hat.
+    canvas.save();
+    canvas.translate(184, 84);
+    canvas.rotate(-5 * pi / 180);
+    final crown = Path()
+      ..moveTo(-50, 2)
+      ..quadraticBezierTo(-46, -50, 0, -52)
+      ..quadraticBezierTo(46, -50, 50, 2)
+      ..close();
+    canvas.drawPath(crown, _fill(black));
+    // Upturned brim.
+    final brim = Path()
+      ..moveTo(-66, -14)
+      ..quadraticBezierTo(0, 22, 66, -14)
+      ..quadraticBezierTo(0, 6, -66, -14)
+      ..close();
+    canvas.drawPath(brim, _fill(black));
+    canvas.drawPath(brim, _stroke(const Color(0xFFFACC15), 3));
+    // Skull and crossbones.
+    final bone = _stroke(Colors.white, 4);
+    canvas.drawLine(const Offset(-12, -14), const Offset(12, -30), bone);
+    canvas.drawLine(const Offset(-12, -30), const Offset(12, -14), bone);
+    canvas.drawCircle(const Offset(0, -28), 8, _fill(Colors.white));
+    canvas.drawCircle(const Offset(-3, -29), 2, _fill(black));
+    canvas.drawCircle(const Offset(3, -29), 2, _fill(black));
+    canvas.restore();
+  }
+
+  void _wizardHat(Canvas canvas) {
+    const purple = Color(0xFF7C3AED);
+    const dark = Color(0xFF4C1D95);
+    canvas.save();
+    canvas.translate(182, 100);
+    canvas.rotate(-6 * pi / 180);
+    final cone = Path()
+      ..moveTo(-36, -4)
+      ..lineTo(-8, -62)
+      ..quadraticBezierTo(4, -88, 36, -84)
+      ..quadraticBezierTo(14, -74, 12, -58)
+      ..lineTo(36, -4)
+      ..close();
+    canvas.drawPath(cone, _fill(purple));
+    canvas.drawPath(cone, _stroke(dark, 3));
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: 116, height: 22), _fill(dark));
+    // Stars and a moon.
+    for (final (p, r) in const [(Offset(-10, -24), 6.0), (Offset(14, -40), 4.5), (Offset(6, -12), 3.5)]) {
+      final star = Path();
+      for (var i = 0; i < 10; i++) {
+        final len = i.isEven ? r : r * 0.45;
+        final a = -pi / 2 + i * pi / 5;
+        final q = p + Offset(cos(a) * len, sin(a) * len);
+        i == 0 ? star.moveTo(q.dx, q.dy) : star.lineTo(q.dx, q.dy);
+      }
+      canvas.drawPath(star..close(), _fill(const Color(0xFFFACC15)));
+    }
+    canvas.restore();
+  }
+
+  /// A glass space helmet round Bimo, with a collar.
+  void _astronaut(Canvas canvas) {
+    final glass = Rect.fromCenter(center: const Offset(198, 222), width: 280, height: 330);
+    canvas.drawOval(glass, _fill(const Color(0x22BAE6FD)));
+    canvas.drawOval(glass, _stroke(const Color(0xFFCBD5E1), 9));
+    canvas.drawArc(glass.deflate(22), -2.5, 0.8, false, _stroke(Colors.white.withValues(alpha: 0.8), 7));
+    final collar = RRect.fromLTRBR(104, 360, 296, 394, const Radius.circular(16));
+    canvas.drawRRect(collar, _fill(const Color(0xFFE2E8F0)));
+    canvas.drawRRect(collar, _stroke(const Color(0xFF94A3B8), 4));
+    canvas.drawCircle(const Offset(150, 377), 6, _fill(const Color(0xFFDC2626)));
+    canvas.drawCircle(const Offset(250, 377), 6, _fill(const Color(0xFF2563EB)));
+  }
+
+  /// Sherlock Holmes: a checked deerstalker and a magnifying glass.
+  void _sherlock(Canvas canvas) {
+    const tweed = Color(0xFFA16207);
+    const dark = Color(0xFF713F12);
+    const check = Color(0xFF78350F);
+    canvas.save();
+    canvas.translate(198, 88);
+    canvas.rotate(-6 * pi / 180);
+    // Brims front and back.
+    for (final dir in [-1.0, 1.0]) {
+      final brim = Path()
+        ..moveTo(dir * 30, 0)
+        ..quadraticBezierTo(dir * 66, 2, dir * 70, 12)
+        ..quadraticBezierTo(dir * 50, 14, dir * 26, 8)
+        ..close();
+      canvas.drawPath(brim, _fill(tweed));
+      canvas.drawPath(brim, _stroke(dark, 3));
+    }
+    final dome = Path()
+      ..moveTo(-46, 6)
+      ..quadraticBezierTo(-46, -54, 0, -54)
+      ..quadraticBezierTo(46, -54, 46, 6)
+      ..close();
+    canvas.drawPath(dome, _fill(tweed));
+    // The check pattern.
+    canvas.save();
+    canvas.clipPath(dome);
+    for (var x = -48.0; x <= 48; x += 12) {
+      canvas.drawLine(Offset(x, -56), Offset(x, 8), _stroke(check.withValues(alpha: 0.55), 3));
+    }
+    for (var y = -50.0; y <= 6; y += 12) {
+      canvas.drawLine(Offset(-48, y), Offset(48, y), _stroke(check.withValues(alpha: 0.55), 3));
+    }
+    canvas.restore();
+    canvas.drawPath(dome, _stroke(dark, 4));
+    // Ear flaps tied up in a bow on top.
+    canvas.drawLine(const Offset(-30, -38), const Offset(-6, -56), _stroke(dark, 4));
+    canvas.drawLine(const Offset(30, -38), const Offset(6, -56), _stroke(dark, 4));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(-9, -60), width: 16, height: 9), _fill(dark));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(9, -60), width: 16, height: 9), _fill(dark));
+    canvas.drawCircle(const Offset(0, -60), 4, _fill(dark));
+    canvas.restore();
+    // Magnifying glass, held up by the thumb.
+    canvas.save();
+    canvas.translate(78, 214);
+    canvas.rotate(0.5);
+    canvas.drawRRect(RRect.fromLTRBR(-6, 26, 6, 70, const Radius.circular(5)), _fill(dark));
+    canvas.drawCircle(Offset.zero, 30, _fill(const Color(0x5593C5FD)));
+    canvas.drawCircle(Offset.zero, 30, _stroke(const Color(0xFF475569), 7));
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset.zero, radius: 20),
+      -2.6,
+      1.1,
+      false,
+      _stroke(Colors.white.withValues(alpha: 0.85), 4),
+    );
+    canvas.restore();
+  }
+
+  void _cap(Canvas canvas) {
+    const blue = Color(0xFF2563EB);
+    const dark = Color(0xFF1E40AF);
+    canvas.save();
+    canvas.translate(200, 84);
+    canvas.rotate(-8 * pi / 180);
+    // Visor out to the side.
+    canvas.drawOval(Rect.fromCenter(center: const Offset(46, 2), width: 70, height: 16), _fill(dark));
+    final dome = Path()
+      ..moveTo(-48, 6)
+      ..quadraticBezierTo(-48, -56, 0, -56)
+      ..quadraticBezierTo(48, -56, 48, 6)
+      ..close();
+    canvas.drawPath(dome, _fill(blue));
+    canvas.drawPath(dome, _stroke(dark, 4));
+    canvas.drawLine(const Offset(0, -56), const Offset(0, 4), _stroke(dark.withValues(alpha: 0.5), 3));
+    canvas.drawCircle(const Offset(0, -56), 6, _fill(dark));
+    // Front logo.
+    canvas.drawCircle(const Offset(-18, -22), 9, _fill(Colors.white));
+    canvas.drawCircle(const Offset(-18, -22), 4, _fill(const Color(0xFFF59E0B)));
+    canvas.restore();
+  }
+
+  void _chefHat(Canvas canvas) {
+    const white = Colors.white;
+    const line = Color(0xFF94A3B8);
+    canvas.save();
+    canvas.translate(200, 92);
+    canvas.rotate(-5 * pi / 180);
+    final puff = Path.combine(
+      PathOperation.union,
+      Path.combine(
+        PathOperation.union,
+        Path()..addOval(Rect.fromCircle(center: const Offset(-26, -38), radius: 22)),
+        Path()..addOval(Rect.fromCircle(center: const Offset(0, -48), radius: 25)),
+      ),
+      Path.combine(
+        PathOperation.union,
+        Path()..addOval(Rect.fromCircle(center: const Offset(26, -38), radius: 22)),
+        Path()..addRect(const Rect.fromLTRB(-40, -38, 40, -8)),
+      ),
+    );
+    canvas.drawPath(puff, _fill(white));
+    canvas.drawPath(puff, _stroke(line, 4));
+    final band = RRect.fromLTRBR(-42, -12, 42, 10, const Radius.circular(4));
+    canvas.drawRRect(band, _fill(white));
+    canvas.drawRRect(band, _stroke(line, 4));
+    for (final x in [-20.0, 0.0, 20.0]) {
+      canvas.drawLine(Offset(x, -8), Offset(x, -26), _stroke(line.withValues(alpha: 0.6), 3));
+    }
+    canvas.restore();
+  }
+
+  void _ring(Canvas canvas) {
+    const gold = Color(0xFFFACC15);
+    // Round the ring finger, just above the palm.
+    final band = RRect.fromLTRBR(201, 176, 245, 190, const Radius.circular(7));
+    canvas.drawRRect(band, _fill(gold));
+    canvas.drawRRect(band, _stroke(const Color(0xFFB45309), 3));
+    final gem = Path()
+      ..moveTo(223, 150)
+      ..lineTo(242, 166)
+      ..lineTo(223, 184)
+      ..lineTo(204, 166)
+      ..close();
+    canvas.drawPath(gem, _fill(const Color(0xFFA5F3FC)));
+    canvas.drawPath(gem, _stroke(const Color(0xFF0891B2), 3));
+    // Sparkle.
+    final s = _stroke(Colors.white, 3);
+    canvas.drawLine(const Offset(254, 140), const Offset(254, 156), s);
+    canvas.drawLine(const Offset(246, 148), const Offset(262, 148), s);
+  }
+
+  void _topHat(Canvas canvas) {
+    const black = Color(0xFF111827);
+    canvas.save();
+    canvas.translate(180, 80);
+    canvas.rotate(-7 * pi / 180);
+    canvas.drawRRect(RRect.fromLTRBR(-28, -62, 28, 0, const Radius.circular(5)), _fill(black));
+    canvas.drawRect(const Rect.fromLTRB(-28, -18, 28, -8), _fill(const Color(0xFFDC2626)));
+    canvas.drawOval(Rect.fromCenter(center: const Offset(0, 0), width: 92, height: 18), _fill(black));
+    canvas.drawLine(const Offset(-18, -54), const Offset(-18, -24), _stroke(Colors.white.withValues(alpha: 0.2), 5));
+    canvas.restore();
+  }
+
+  void _glasses(Canvas canvas) {
+    final frame = _stroke(const Color(0xFF7C2D12), 5);
+    canvas.drawLine(const Offset(144, 270), const Offset(110, 260), frame);
+    canvas.drawLine(const Offset(258, 270), const Offset(292, 260), frame);
+    canvas.drawArc(Rect.fromCenter(center: const Offset(201, 274), width: 20, height: 14), pi, pi, false, frame);
+    for (final cx in [168.0, 234.0]) {
+      final lens = Rect.fromCircle(center: Offset(cx, 276), radius: 26);
+      canvas.drawOval(lens, _fill(const Color(0x332563EB)));
+      canvas.drawOval(lens, frame);
+      canvas.drawArc(lens.deflate(6), -2.4, 0.9, false, _stroke(Colors.white.withValues(alpha: 0.8), 3));
+    }
+  }
+
+  void _scarf(Canvas canvas) {
+    const red = Color(0xFFDC2626);
+    const dark = Color(0xFF991B1B);
+    // The tail, hanging down one side.
+    canvas.save();
+    canvas.translate(246, 362);
+    canvas.rotate(-0.15);
+    final tail = RRect.fromLTRBR(-12, 0, 12, 62, const Radius.circular(6));
+    canvas.drawRRect(tail, _fill(red));
+    canvas.drawRRect(tail, _stroke(dark, 3));
+    for (final y in [16.0, 34.0]) {
+      canvas.drawLine(Offset(-11, y), Offset(11, y), _stroke(Colors.white, 5));
+    }
+    for (var x = -9.0; x <= 9; x += 6) {
+      canvas.drawLine(Offset(x, 62), Offset(x, 72), _stroke(red, 3));
+    }
+    canvas.restore();
+    // Wrapped round the wrist.
+    final band = RRect.fromLTRBR(126, 348, 276, 374, const Radius.circular(13));
+    canvas.drawRRect(band, _fill(red));
+    canvas.save();
+    canvas.clipRRect(band);
+    for (var x = 140.0; x < 276; x += 28) {
+      canvas.drawLine(Offset(x, 348), Offset(x - 10, 374), _stroke(Colors.white, 6));
+    }
+    canvas.restore();
+    canvas.drawRRect(band, _stroke(dark, 4));
+  }
+
+  void _medal(Canvas canvas) {
+    const gold = Color(0xFFFACC15);
+    const rim = Color(0xFFB45309);
+    // Ribbon from the bottom of the palm.
+    for (final (x, color) in [(184.0, _blue), (218.0, const Color(0xFFDC2626))]) {
+      final strap = Path()
+        ..moveTo(x - 10, 360)
+        ..lineTo(x + 10, 360)
+        ..lineTo(x < 201 ? 205 : 211, 400)
+        ..lineTo(x < 201 ? 191 : 197, 400)
+        ..close();
+      canvas.drawPath(strap, _fill(color));
+    }
+    const c = Offset(201, 414);
+    canvas.drawCircle(c, 26, _fill(gold));
+    canvas.drawCircle(c, 26, _stroke(rim, 5));
+    canvas.drawCircle(c, 17, _stroke(rim.withValues(alpha: 0.6), 3));
+    // A little star.
+    final star = Path();
+    for (var i = 0; i < 10; i++) {
+      final r = i.isEven ? 12.0 : 5.0;
+      final a = -pi / 2 + i * pi / 5;
+      final p = c + Offset(cos(a) * r, sin(a) * r);
+      i == 0 ? star.moveTo(p.dx, p.dy) : star.lineTo(p.dx, p.dy);
+    }
+    canvas.drawPath(star..close(), _fill(rim));
+  }
+
+  void _songkok(Canvas canvas) {
+    canvas.save();
+    canvas.translate(184, 82);
+    canvas.rotate(-6 * pi / 180);
+    final cap = RRect.fromLTRBAndCorners(
+      -44,
+      -50,
+      44,
+      6,
+      topLeft: const Radius.elliptical(44, 14),
+      topRight: const Radius.elliptical(44, 14),
+      bottomLeft: const Radius.circular(4),
+      bottomRight: const Radius.circular(4),
+    );
+    canvas.drawRRect(
+      cap,
+      Paint()
+        ..shader = const LinearGradient(colors: [Color(0xFF111827), Color(0xFF374151), Color(0xFF111827)])
+            .createShader(cap.outerRect),
+    );
+    canvas.drawRRect(cap, _stroke(Colors.black, 3));
+    // Velvet sheen.
+    canvas.drawLine(const Offset(-28, -36), const Offset(-28, -4), _stroke(Colors.white.withValues(alpha: 0.18), 6));
+    canvas.restore();
+  }
+
+  void _gradCap(Canvas canvas) {
+    const black = Color(0xFF111827);
+    canvas.save();
+    canvas.translate(179, 74);
+    canvas.rotate(-8 * pi / 180);
+    canvas.drawRRect(RRect.fromLTRBR(-22, -16, 22, 6, const Radius.circular(4)), _fill(black));
+    final board = Path()
+      ..moveTo(-48, -20)
+      ..lineTo(0, -38)
+      ..lineTo(48, -20)
+      ..lineTo(0, -4)
+      ..close();
+    canvas.drawPath(board, _fill(const Color(0xFF1F2937)));
+    canvas.drawPath(board, _stroke(black, 3));
+    // Gold tassel.
+    const gold = Color(0xFFFACC15);
+    canvas.drawLine(const Offset(0, -21), const Offset(36, -16), _stroke(gold, 3));
+    canvas.drawLine(const Offset(36, -16), const Offset(38, 8), _stroke(gold, 3));
+    canvas.drawRRect(RRect.fromLTRBR(33, 6, 43, 22, const Radius.circular(3)), _fill(gold));
+    canvas.drawCircle(const Offset(0, -21), 4, _fill(gold));
+    canvas.restore();
+  }
+
+  /// Behind Bimo: drawn before the legs and hand.
+  void _cape(Canvas canvas) {
+    final cape = Path()
+      ..moveTo(130, 230)
+      ..quadraticBezierTo(201, 214, 272, 230)
+      ..quadraticBezierTo(318, 340, 334, 438)
+      ..quadraticBezierTo(300, 424, 268, 442)
+      ..quadraticBezierTo(234, 426, 201, 444)
+      ..quadraticBezierTo(168, 426, 134, 442)
+      ..quadraticBezierTo(102, 424, 68, 438)
+      ..quadraticBezierTo(84, 340, 130, 230)
+      ..close();
+    canvas.drawPath(
+      cape,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFB91C1C), Color(0xFFEF4444)],
+        ).createShader(const Rect.fromLTWH(68, 214, 266, 230)),
+    );
+    canvas.drawPath(cape, _stroke(const Color(0xFF7F1D1D), 4));
   }
 
   void _sunglasses(Canvas canvas) {
@@ -379,7 +1170,10 @@ class _MascotPainter extends CustomPainter {
     canvas.drawLine(const Offset(258, 268), const Offset(292, 258), frame);
     canvas.drawLine(const Offset(192, 270), const Offset(210, 270), frame);
     for (final cx in [168.0, 234.0]) {
-      final lens = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, 279), width: 52, height: 38), const Radius.circular(14));
+      final lens = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(cx, 279), width: 52, height: 38),
+        const Radius.circular(14),
+      );
       canvas.drawRRect(
         lens,
         Paint()
@@ -429,9 +1223,8 @@ class _MascotPainter extends CustomPainter {
     canvas.drawPath(
       cone,
       Paint()
-        ..shader = const LinearGradient(
-          colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
-        ).createShader(const Rect.fromLTWH(-30, -54, 60, 58)),
+        ..shader = const LinearGradient(colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)])
+            .createShader(const Rect.fromLTWH(-30, -54, 60, 58)),
     );
     canvas.save();
     canvas.clipPath(cone);
@@ -455,7 +1248,10 @@ class _MascotPainter extends CustomPainter {
       _stroke(band, 14),
     );
     for (final x in [94.0, 308.0]) {
-      final cup = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 272), width: 34, height: 68), const Radius.circular(16));
+      final cup = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset(x, 272), width: 34, height: 68),
+        const Radius.circular(16),
+      );
       canvas.drawRRect(cup, _fill(_blue));
       canvas.drawRRect(cup, _stroke(band, 5));
       canvas.drawLine(Offset(x, 252), Offset(x, 292), _stroke(Colors.white.withValues(alpha: 0.45), 5));
@@ -522,11 +1318,7 @@ class _MascotPainter extends CustomPainter {
     final leg = _fill(dark ? const Color(0xFF64748B) : _navy);
     for (final (x, shoeX, shineX) in [(160.0, 164.0, 156.0), (218.0, 236.0, 244.0)]) {
       canvas.drawRRect(RRect.fromLTRBR(x, 360, x + 22, 430, const Radius.circular(11)), leg);
-      canvas.drawOval(Rect.fromCenter(center: Offset(shoeX, 434), width: 52, height: 28), _fill(_look.shoe));
-      canvas.drawOval(
-        Rect.fromCenter(center: Offset(shineX, 429), width: 18, height: 8),
-        _fill(Colors.white.withValues(alpha: 0.5)),
-      );
+      _shoe(canvas, shoeX, shineX);
     }
   }
 
@@ -578,12 +1370,9 @@ class _MascotPainter extends CustomPainter {
 
   /// [celebrateT] is the celebrate progress, or null when not celebrating.
   void _thumb(Canvas canvas, double? celebrateT) {
-    var angle = -38 * pi / 180;
-    if (_waving) angle += sin(wave.value * 4 * pi) * 0.45 * (1 - wave.value);
-    if (celebrateT != null) angle += sin(celebrateT * 6 * pi) * 0.4;
     canvas.save();
     canvas.translate(122, 300);
-    canvas.rotate(angle);
+    canvas.rotate(_thumbAngle(celebrateT));
     canvas.translate(-122, -300);
     _finger(canvas, const Rect.fromLTWH(100, 196, 44, 120), 22);
     canvas.restore();
@@ -1098,5 +1887,66 @@ class _MascotPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MascotPainter old) =>
-      old.mood != mood || old.dark != dark || old.character != character || old.outfit != outfit;
+      old.mood != mood || old.dark != dark || old.character != character || !listEquals(old.outfits, outfits);
+}
+
+/// Moves the whole mascot through a shop dance while [animation] runs
+/// (0 → 1; at rest at both ends).
+class _Dancing extends StatelessWidget {
+  const _Dancing({required this.dance, required this.animation, required this.size, required this.child});
+
+  final String? dance;
+  final Animation<double> animation;
+
+  /// The mascot's size: moves are fractions of it.
+  final Size size;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final id = dance;
+    if (id == null) return child;
+    return AnimatedBuilder(
+      animation: animation,
+      child: child,
+      builder: (context, child) {
+        final t = animation.value;
+        if (t == 0 || t == 1) return child!;
+        // Ease in and out, so every dance starts and ends standing still.
+        final e = sin(pi * t);
+        var dx = 0.0, dy = 0.0, angle = 0.0, scale = 1.0;
+        var pivot = Alignment.bottomCenter;
+        switch (id) {
+          case 'hop':
+            dy = -(sin(t * 4 * pi)).abs() * 0.14;
+          case 'shimmy':
+            dx = sin(t * 8 * pi) * 0.06 * e;
+            angle = sin(t * 8 * pi) * 0.08 * e;
+          case 'robot':
+            final step = (t * 8).floor();
+            angle = (step.isEven ? 1 : -1) * 0.14 * e;
+            dx = (step % 4 < 2 ? -0.05 : 0.05) * e;
+          case 'joget':
+            angle = sin(t * 4 * pi) * 0.16 * e;
+            dx = sin(t * 4 * pi) * 0.08 * e;
+            dy = -(cos(t * 4 * pi)).abs() * 0.04 * e;
+          case 'moonwalk':
+            dx = -sin(t * pi) * 0.22;
+            angle = sin(t * 10 * pi) * 0.05 * e;
+          case 'twirl':
+            angle = t * 2 * pi;
+            scale = 1 - 0.12 * e;
+            pivot = Alignment.center;
+        }
+        return Transform(
+          alignment: pivot,
+          transform: Matrix4.identity()
+            ..translateByDouble(dx * size.width, dy * size.height, 0, 1)
+            ..rotateZ(angle)
+            ..scaleByDouble(scale, scale, 1, 1),
+          child: child,
+        );
+      },
+    );
+  }
 }

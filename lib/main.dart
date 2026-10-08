@@ -9,6 +9,7 @@ import 'models/shop_item.dart';
 import 'screens/dictionary_screen.dart';
 import 'screens/duel_result_screen.dart';
 import 'screens/learn_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/recognize_screen.dart';
 import 'screens/achievements_screen.dart';
@@ -73,7 +74,13 @@ class BimApp extends StatelessWidget {
           theme: AppTheme.light(wornTheme.value),
           darkTheme: AppTheme.dark(wornTheme.value),
           builder: (context, child) => TapSounds(child: AppFrame(child: ShadAppBuilder(child: child!))),
-          home: const SplashScreen(next: HomeShell()),
+          // First launch: the tutorial before the app. People who already
+          // used the app (before the tutorial existed) don't see it.
+          home: SplashScreen(
+            next: AppSettings.instance.onboarded || UserData.instance.totalXp > 0
+                ? const HomeShell()
+                : const OnboardingScreen(next: HomeShell()),
+          ),
         ),
       ),
     );

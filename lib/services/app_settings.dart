@@ -36,6 +36,10 @@ class AppSettings extends ChangeNotifier {
   double get musicVolume => _prefs.getDouble('musicVolume') ?? 0.35;
   set musicVolume(double v) => _set(() => _prefs.setDouble('musicVolume', v));
 
+  /// The first-launch tutorial has been seen (or skipped).
+  bool get onboarded => _prefs.getBool('onboarded') ?? false;
+  set onboarded(bool v) => _set(() => _prefs.setBool('onboarded', v));
+
   bool get saveHistory => _prefs.getBool('saveHistory') ?? true;
   set saveHistory(bool v) => _set(() => _prefs.setBool('saveHistory', v));
 

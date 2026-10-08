@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
+import '../models/learning_path.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import '../services/sign_repository.dart';
@@ -19,6 +20,7 @@ import 'duel_screen.dart';
 import 'freeze_frame_screen.dart';
 import 'friends_screen.dart';
 import 'leaderboard_screen.dart';
+import 'learning_path_screen.dart';
 import 'lesson_screen.dart';
 import 'memory_match_screen.dart';
 import 'odd_one_out_screen.dart';
@@ -242,7 +244,7 @@ class LearnScreen extends StatelessWidget {
   }
 }
 
-/// Gradient card with a progress ring and "Continue" to the next unlearned sign.
+/// Gradient card with a progress ring and "Continue" on the learning path.
 class _ProgressHero extends StatelessWidget {
   const _ProgressHero({required this.all, required this.learned});
 
@@ -254,6 +256,14 @@ class _ProgressHero extends StatelessWidget {
     final next = all.where((s) => !UserData.instance.isLearned(s)).firstOrNull;
     final value = all.isEmpty ? 0.0 : learned / all.length;
     final done = next == null && all.isNotEmpty;
+    // The next step on the learning path, with its unit (null when done).
+    final units = LearningPath.build(all);
+    final steps = [
+      for (final u in units)
+        for (final s in u.steps) (u, s),
+    ];
+    final current = UserData.instance.currentStep([for (final (_, s) in steps) s]);
+    final step = current < steps.length ? steps[current] : null;
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
@@ -327,22 +337,26 @@ class _ProgressHero extends StatelessWidget {
               ),
             ],
           ),
-          if (next != null) ...[
-            const SizedBox(height: 16),
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0F172A)),
-                icon: const Icon(Icons.play_arrow_rounded),
-                label: Text(learned == 0 ? 'Start learning' : 'Continue: ${next.label}'),
-                onPressed: () => Navigator.of(context).push(
-                  MaterialPageRoute(
-                    builder: (_) => LessonScreen(mode: next.mode, startAt: next),
-                  ),
-                ),
+          const SizedBox(height: 16),
+          // The learning path: where to go next.
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0F172A)),
+              icon: Icon(step == null ? Icons.map_rounded : Icons.play_arrow_rounded),
+              label: Text(
+                step == null
+                    ? 'See your learning path'
+                    : learned == 0
+                    ? 'Start your learning path'
+                    : 'Continue: ${step.$1.title} · ${step.$2.isCheckpoint ? '🏆 Checkpoint' : step.$2.title}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
               ),
+              onPressed: () =>
+                  Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LearningPathScreen())),
             ),
-          ],
+          ),
         ],
       ),
     );

@@ -334,6 +334,15 @@ class Achievement {
         value: data.stat('oddOneOutCorrect'),
       ),
       Achievement(
+        id: 'pathfinder',
+        title: 'Pathfinder',
+        emoji: '🗺️',
+        color: const Color(0xFF7C3AED),
+        describe: (n) => n == 1 ? 'Pass a checkpoint on the learning path' : 'Pass $n checkpoints on the learning path',
+        targets: const [1, 5, 10],
+        value: data.checkpointsPassed,
+      ),
+      Achievement(
         id: 'dream_team',
         title: 'Dream Team',
         emoji: '🤝',
