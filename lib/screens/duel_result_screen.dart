@@ -1,8 +1,11 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/sign.dart';
 import '../services/account.dart';
+import '../services/coop_sprint_game.dart';
 import '../services/duel_service.dart';
 import '../services/duel_watcher.dart';
 import '../services/sign_repository.dart';
@@ -85,6 +88,7 @@ class _DuelResultScreenState extends State<DuelResultScreen> {
   }
 
   Widget _body(BuildContext context, Duel duel, Map<String, Sign> signs) {
+    if (duel.isCoop) return _coopBody(context, duel, signs);
     final theme = Theme.of(context);
     final me = duel.me;
     final them = duel.opponent;
@@ -182,6 +186,132 @@ class _DuelResultScreenState extends State<DuelResultScreen> {
   }
 }
 
+extension on _DuelResultScreenState {
+  /// Co-op: the team side by side, the total against the goal, and each
+  /// player's part.
+  Widget _coopBody(BuildContext context, Duel duel, Map<String, Sign> signs) {
+    final theme = Theme.of(context);
+    final me = duel.me;
+    final them = duel.opponent;
+    final outcome = duel.outcome;
+    final mine = me?.finished ?? false ? me!.score ?? 0 : 0;
+    final theirs = them?.finished ?? false ? them!.score ?? 0 : 0;
+    final total = mine + theirs;
+    final reached = outcome == DuelOutcome.won;
+    final banner = switch (outcome) {
+      DuelOutcome.won => 'Goal reached! Team work 🎉',
+      DuelOutcome.lost => 'So close — ${CoopSprint.goal - total} short. Again? 💪',
+      _ when them == null => 'Waiting for a teammate to join…',
+      _ when !(me?.finished ?? false) => 'Your turn!',
+      _ => 'Waiting for ${them.name}…',
+    };
+    return Stack(
+      children: [
+        RefreshIndicator(
+          onRefresh: _refresh,
+          child: ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              Container(
+                padding: const EdgeInsets.fromLTRB(12, 10, 12, 18),
+                decoration: BoxDecoration(gradient: coopGradient, borderRadius: BorderRadius.circular(28)),
+                child: Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: DuelSide(
+                            name: me?.name ?? 'You',
+                            avatarUrl: Account.instance.avatarUrl,
+                            score: me?.finished ?? false ? mine : null,
+                            unit: 'signs',
+                            status: 'Not played',
+                            winner: reached,
+                            isMe: true,
+                          ),
+                        ),
+                        const Text(
+                          '+',
+                          style: TextStyle(color: Colors.white, fontSize: 40, fontWeight: FontWeight.w900),
+                        ),
+                        Expanded(
+                          child: DuelSide(
+                            name: them?.name ?? '',
+                            avatarUrl: them?.avatarUrl,
+                            score: them?.finished ?? false ? theirs : null,
+                            unit: 'signs',
+                            status: them == null ? 'Not joined' : 'Playing…',
+                            winner: reached,
+                            empty: them == null,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      'Team $total / ${CoopSprint.goal}',
+                      style: const TextStyle(color: Colors.white, fontSize: 24, fontWeight: FontWeight.w900),
+                    ),
+                    const SizedBox(height: 6),
+                    TeamProgressBar(partner: theirs, mine: mine, goal: CoopSprint.goal, height: 18),
+                    const SizedBox(height: 14),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(999)),
+                      child: Text(
+                        banner,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: coopBlue, fontSize: 17, fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (me?.finished ?? false) XpChip(UserData.coopXp(mine) + (reached ? UserData.coopBonusXp : 0)),
+              if (them == null) ...[
+                const SizedBox(height: 14),
+                _ShareCode(code: duel.code, joinable: duel.joinable, teammate: true),
+              ],
+              if (them != null && !them.finished && (me?.finished ?? false))
+                Padding(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: Text(
+                    '${them.name} needs ${max(0, CoopSprint.goal - mine)} signs for the goal. Pull down to refresh.',
+                    textAlign: TextAlign.center,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              const SizedBox(height: 18),
+              Text('Team play', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+              const SizedBox(height: 8),
+              for (final (i, (label, emoji, key)) in const [('Signs', '✋', 'score'), ('Skips', '⏭', 'skips')].indexed)
+                _CompareRow(
+                  index: i,
+                  label: label,
+                  emoji: emoji,
+                  mine: me?.finished ?? false ? '${key == 'score' ? mine : me!.stats['skips'] ?? 0}' : '…',
+                  theirs: them?.finished ?? false ? '${key == 'score' ? theirs : them!.stats['skips'] ?? 0}' : '…',
+                  theirName: them?.name ?? 'Teammate',
+                  better: 0,
+                ),
+              const SizedBox(height: 18),
+              if (outcome != DuelOutcome.waiting)
+                GlowButton(
+                  label: 'Team up again',
+                  icon: Icons.groups_rounded,
+                  colors: const [coopBlue, coopTeal],
+                  onPressed: () => _rematch(duel, signs),
+                ),
+            ],
+          ),
+        ),
+        if (reached) const Positioned.fill(child: Confetti(pieces: 60)),
+      ],
+    );
+  }
+}
+
 /// XP the player got for this duel's game (same as playing it alone).
 int _xp(Duel duel, DuelPlayer me) => switch (duel.game) {
   DuelGame.quiz => UserData.duelXp(me.correct ?? 0),
@@ -191,6 +321,7 @@ int _xp(Duel duel, DuelPlayer me) => switch (duel.game) {
   ),
   DuelGame.speedrun => UserData.speedRunXp((me.stats['words'] as int?) ?? 0),
   DuelGame.truefalse => UserData.trueFalseXp((me.stats['correct'] as int?) ?? 0),
+  DuelGame.coop => UserData.coopXp(me.score ?? 0),
 };
 
 /// Memory and Speed Run: each stat side by side; the better one is green.
@@ -406,10 +537,13 @@ class _OutcomeBanner extends StatelessWidget {
 
 /// The duel code in big letter tiles, with a copy button.
 class _ShareCode extends StatelessWidget {
-  const _ShareCode({required this.code, required this.joinable});
+  const _ShareCode({required this.code, required this.joinable, this.teammate = false});
 
   final String code;
   final bool joinable;
+
+  /// Co-op: "teammate" rather than "friend".
+  final bool teammate;
 
   @override
   Widget build(BuildContext context) {
@@ -426,7 +560,10 @@ class _ShareCode extends StatelessWidget {
       ),
       child: Column(
         children: [
-          Text('Send this code to a friend', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
+          Text(
+            teammate ? 'Send this code to your teammate' : 'Send this code to a friend',
+            style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
           const SizedBox(height: 10),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,

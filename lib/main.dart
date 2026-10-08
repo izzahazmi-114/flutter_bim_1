@@ -15,6 +15,7 @@ import 'screens/splash_screen.dart';
 import 'services/achievements.dart';
 import 'services/crash_report.dart';
 import 'services/duel_watcher.dart';
+import 'services/music.dart';
 import 'services/progress_sync.dart';
 import 'services/reminders.dart';
 import 'services/sfx.dart';
@@ -38,6 +39,7 @@ Future<void> main() async {
   ProgressSync.instance.init(prefs);
   DuelWatcher.instance.init(prefs);
   runApp(const BimApp());
+  Music.instance.init();
   // After the first frame, so reminders can never slow down the app start.
   WidgetsBinding.instance.addPostFrameCallback((_) => Reminders.instance.init());
 }

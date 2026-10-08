@@ -137,9 +137,15 @@ void main() {
       for (var q = 0; q < 7; q++) {
         expect(find.text('${q + 1} / 7'), findsOneWidget);
         // Pick the first option, then go on.
-        await tester.tap(find.byType(OutlinedButton).first);
+        await tester.tap(
+          find
+              .byWidgetPredicate(
+                (w) => w.key is ValueKey<String> && (w.key! as ValueKey<String>).value.startsWith('option-'),
+              )
+              .first,
+        );
         await _settle(tester);
-        await tester.tap(find.text('Next'));
+        await tester.tap(find.text(q == 6 ? 'See results' : 'Next'));
         await _settle(tester);
       }
       expect(find.text('Quiz result'), findsOneWidget);
@@ -172,8 +178,11 @@ void main() {
     testWidgets('profile settings change and persist', (tester) async {
       await _pumpPhone(tester, const ProfileScreen());
       expect(find.text('Hi, Guest'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('Save recognition history'), 200,
-          scrollable: find.byType(Scrollable).first);
+      await tester.scrollUntilVisible(
+        find.text('Save recognition history'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       await tester.tap(find.text('Save recognition history'));
       await _settle(tester);
       expect(AppSettings.instance.saveHistory, isFalse);

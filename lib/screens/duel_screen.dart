@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/sign_mode.dart';
 import '../services/account.dart';
+import '../services/coop_sprint_game.dart';
 import '../services/duel_service.dart';
 import '../services/duel_watcher.dart';
 import '../services/true_false_game.dart';
@@ -27,6 +28,7 @@ class _DuelScreenState extends State<DuelScreen> {
   final _code = TextEditingController();
   DuelGame _game = DuelGame.quiz;
   SignMode _mode = SignMode.alphabet;
+  SignMode _coopMode = SignMode.alphabet;
   bool _busy = false;
   String? _joinError;
   Future<List<Duel>>? _duels;
@@ -50,16 +52,16 @@ class _DuelScreenState extends State<DuelScreen> {
     await next.then((_) {}, onError: (_) {});
   }
 
-  Future<void> _create() async {
+  Future<void> _create(DuelGame game, SignMode mode) async {
     setState(() => _busy = true);
     try {
-      final duel = await DuelService.start(_game, _mode);
+      final duel = await DuelService.start(game, mode);
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => duelGameScreen(duel)));
     } catch (e) {
       _snack(
         e is PostgrestException && (e.code == 'PGRST202' || e.code == 'PGRST204' || e.code == '23514')
-            ? 'Friend Duel isn\'t fully set up yet (run supabase/011 and 012 SQL).'
+            ? 'Friend Duel isn\'t fully set up yet (run the supabase/011–016 SQL files).'
             : 'Could not create a duel. Check your internet connection.',
       );
     } finally {
@@ -169,7 +171,7 @@ class _DuelScreenState extends State<DuelScreen> {
               children: [
                 Row(
                   children: [
-                    for (final (i, game) in DuelGame.values.indexed) ...[
+                    for (final (i, game) in DuelGame.values.where((g) => g != DuelGame.coop).indexed) ...[
                       if (i > 0) const SizedBox(width: 8),
                       Expanded(
                         child: _ModeChip(
@@ -188,6 +190,7 @@ class _DuelScreenState extends State<DuelScreen> {
                   DuelGame.memory => '${DuelService.memoryPairs} pairs · fewer moves wins',
                   DuelGame.speedrun => '${DuelService.speedRunWords} fingerspelled words · most points wins',
                   DuelGame.truefalse => '${TrueFalseGame.seconds} seconds · same cards · most points wins',
+                  DuelGame.coop => '',
                 }, style: theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 10),
                 if (_game == DuelGame.quiz || _game == DuelGame.memory)
@@ -215,7 +218,62 @@ class _DuelScreenState extends State<DuelScreen> {
                   label: _busy ? 'Please wait…' : 'Create & play',
                   icon: Icons.bolt_rounded,
                   colors: const [duelRed, duelPurple],
-                  onPressed: _busy ? null : _create,
+                  onPressed: _busy ? null : () => _create(_game, _mode),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+          _Section(
+            emoji: '🤝',
+            title: 'Team up',
+            subtitle: 'Play together, not against each other',
+            child: Column(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(gradient: coopGradient, borderRadius: BorderRadius.circular(16)),
+                  child: Row(
+                    children: [
+                      const Text('🎯', style: TextStyle(fontSize: 30)),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Sign ${CoopSprint.goal} signs together in '
+                          '${(CoopSprint.seconds * 2 / 60).round()} minutes — '
+                          '${CoopSprint.seconds.round()} seconds each, whenever you like. 📷',
+                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    for (final (i, (mode, emoji, label)) in [
+                      (SignMode.alphabet, '🔤', 'ABC'),
+                      (SignMode.number, '🔢', '123'),
+                    ].indexed) ...[
+                      if (i > 0) const SizedBox(width: 8),
+                      Expanded(
+                        child: _ModeChip(
+                          emoji: emoji,
+                          label: label,
+                          selected: _coopMode == mode,
+                          gradient: coopGradient,
+                          onTap: () => setState(() => _coopMode = mode),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 12),
+                GlowButton(
+                  label: _busy ? 'Please wait…' : 'Create & play first',
+                  icon: Icons.groups_rounded,
+                  colors: const [coopBlue, coopTeal],
+                  onPressed: _busy ? null : () => _create(DuelGame.coop, _coopMode),
                 ),
               ],
             ),
@@ -398,12 +456,19 @@ class _Section extends StatelessWidget {
 }
 
 class _ModeChip extends StatelessWidget {
-  const _ModeChip({required this.emoji, required this.label, required this.selected, required this.onTap});
+  const _ModeChip({
+    required this.emoji,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    this.gradient = duelGradient,
+  });
 
   final String emoji;
   final String label;
   final bool selected;
   final VoidCallback onTap;
+  final Gradient gradient;
 
   @override
   Widget build(BuildContext context) {
@@ -414,7 +479,7 @@ class _ModeChip extends StatelessWidget {
         duration: const Duration(milliseconds: 220),
         padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          gradient: selected ? duelGradient : null,
+          gradient: selected ? gradient : null,
           color: selected ? null : theme.colorScheme.surfaceContainerHighest,
           borderRadius: BorderRadius.circular(14),
         ),
@@ -453,7 +518,10 @@ class _DuelTile extends StatelessWidget {
     final me = duel.me;
     final them = duel.opponent;
     final myTurn = me != null && !me.finished;
+    final coop = duel.isCoop;
     final (label, color) = switch (duel.outcome) {
+      DuelOutcome.won when coop => ('🎯 Goal!', const Color(0xFF16A34A)),
+      DuelOutcome.lost when coop => ('${duel.teamTotal}/${CoopSprint.goal}', coopBlue),
       DuelOutcome.won => ('🏆 You won', const Color(0xFF16A34A)),
       DuelOutcome.lost => ('You lost', duelRed),
       DuelOutcome.draw => ('🤝 Draw', const Color(0xFFF59E0B)),
@@ -482,7 +550,10 @@ class _DuelTile extends StatelessWidget {
           color: theme.colorScheme.surface,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(18),
-            side: BorderSide(color: myTurn ? duelPurple : theme.colorScheme.outline, width: myTurn ? 2 : 1),
+            side: BorderSide(
+              color: myTurn ? (coop ? coopBlue : duelPurple) : theme.colorScheme.outline,
+              width: myTurn ? 2 : 1,
+            ),
           ),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -494,7 +565,10 @@ class _DuelTile extends StatelessWidget {
                   UserAvatar(name: me?.name ?? 'You', url: Account.instance.avatarUrl, size: 38),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Text('vs', style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900)),
+                    child: Text(
+                      coop ? '+' : 'vs',
+                      style: theme.textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w900),
+                    ),
                   ),
                   UserAvatar(name: them?.name ?? '', url: them?.avatarUrl, size: 38, empty: them == null),
                   const SizedBox(width: 12),
@@ -503,13 +577,19 @@ class _DuelTile extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          them?.name ?? 'Waiting for a friend',
+                          them == null
+                              ? (coop ? 'Waiting for a teammate' : 'Waiting for a friend')
+                              : coop
+                              ? 'Team with ${them.name}'
+                              : them.name,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: theme.textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          me?.finished == true && them?.finished == true
+                          coop && me?.finished == true && them?.finished == true
+                              ? '${duel.game.emoji} $category · team ${duel.teamTotal}/${CoopSprint.goal}'
+                              : me?.finished == true && them?.finished == true
                               ? '${duel.game.emoji} $category · ${me!.score} – ${them!.score}'
                               : '${duel.game.emoji} ${duel.game.title} · $category',
                           maxLines: 1,

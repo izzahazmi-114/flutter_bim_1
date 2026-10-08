@@ -153,6 +153,23 @@ class ProfileScreen extends StatelessWidget {
               onChanged: (v) => settings.soundEffects = v,
             ),
             SwitchListTile(
+              secondary: const Icon(Icons.music_note_outlined),
+              title: const Text('Theme song'),
+              subtitle: const Text('Plays across the whole app'),
+              value: settings.music,
+              onChanged: (v) => settings.music = v,
+            ),
+            if (settings.music)
+              ListTile(
+                leading: const Icon(Icons.volume_down_outlined),
+                title: Slider(
+                  value: settings.musicVolume,
+                  divisions: 10,
+                  label: '${(settings.musicVolume * 100).round()}%',
+                  onChanged: (v) => settings.musicVolume = v,
+                ),
+              ),
+            SwitchListTile(
               secondary: const Icon(Icons.history_toggle_off),
               title: const Text('Save recognition history'),
               value: settings.saveHistory,

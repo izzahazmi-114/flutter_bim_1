@@ -13,6 +13,63 @@ const duelGradient = LinearGradient(
   end: Alignment.bottomRight,
 );
 
+/// Co-op colours: sky to teal, friendly rather than fiery.
+const coopBlue = Color(0xFF0EA5E9);
+const coopTeal = Color(0xFF14B8A6);
+const coopGradient = LinearGradient(colors: [coopBlue, coopTeal], begin: Alignment.topLeft, end: Alignment.bottomRight);
+
+/// The team's signs toward the goal: [mine] on top of [partner]'s, with
+/// the goal line at the end.
+class TeamProgressBar extends StatelessWidget {
+  const TeamProgressBar({super.key, required this.partner, required this.mine, required this.goal, this.height = 16});
+
+  final int partner;
+  final int mine;
+  final int goal;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        double w(int n) => box.maxWidth * (n / goal).clamp(0.0, 1.0);
+        final done = partner + mine >= goal;
+        return Container(
+          width: box.maxWidth,
+          height: height,
+          decoration: BoxDecoration(
+            color: Colors.black.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 300),
+                curve: Curves.easeOutCubic,
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: w(partner + mine),
+                child: ColoredBox(color: done ? const Color(0xFFFACC15) : const Color(0xFFFDE047)),
+              ),
+              // The teammate's part first, in white; this player's in yellow after it.
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 300),
+                left: 0,
+                top: 0,
+                bottom: 0,
+                width: w(partner),
+                child: ColoredBox(color: done ? const Color(0xFFF59E0B) : Colors.white),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// What a duel option says: the letter or number, or the Malay word.
 String duelMeaning(Sign s) => s.mode == SignMode.word ? s.malay : s.label;
 

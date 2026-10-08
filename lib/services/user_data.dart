@@ -11,10 +11,10 @@ class HistoryEntry {
   const HistoryEntry({required this.signKey, required this.confidence, required this.time});
 
   factory HistoryEntry.fromJson(Map<String, dynamic> j) => HistoryEntry(
-        signKey: j['sign'] as String,
-        confidence: (j['conf'] as num).toDouble(),
-        time: DateTime.fromMillisecondsSinceEpoch(j['t'] as int),
-      );
+    signKey: j['sign'] as String,
+    confidence: (j['conf'] as num).toDouble(),
+    time: DateTime.fromMillisecondsSinceEpoch(j['t'] as int),
+  );
 
   final String signKey;
   final double confidence;
@@ -70,16 +70,20 @@ class UserData extends ChangeNotifier {
     _history = (prefs.getStringList('history') ?? [])
         .map((s) => HistoryEntry.fromJson(jsonDecode(s) as Map<String, dynamic>))
         .toList();
-    _bestScores = (jsonDecode(prefs.getString('bestScores') ?? '{}') as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, v as int));
+    _bestScores = (jsonDecode(prefs.getString('bestScores') ?? '{}') as Map<String, dynamic>).map(
+      (k, v) => MapEntry(k, v as int),
+    );
     _activeDays = (prefs.getStringList('activeDays') ?? []).toSet();
-    _stats = (jsonDecode(prefs.getString('stats') ?? '{}') as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, v as int));
+    _stats = (jsonDecode(prefs.getString('stats') ?? '{}') as Map<String, dynamic>).map(
+      (k, v) => MapEntry(k, v as int),
+    );
     _recognized = (prefs.getStringList('recognized') ?? []).toSet();
-    _xpDays = (jsonDecode(prefs.getString('xpDays') ?? '{}') as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, v as int));
-    _reviews = (jsonDecode(prefs.getString('reviews') ?? '{}') as Map<String, dynamic>)
-        .map((k, v) => MapEntry(k, ReviewState.fromJson(v as Map<String, dynamic>)));
+    _xpDays = (jsonDecode(prefs.getString('xpDays') ?? '{}') as Map<String, dynamic>).map(
+      (k, v) => MapEntry(k, v as int),
+    );
+    _reviews = (jsonDecode(prefs.getString('reviews') ?? '{}') as Map<String, dynamic>).map(
+      (k, v) => MapEntry(k, ReviewState.fromJson(v as Map<String, dynamic>)),
+    );
     _goalDays = (prefs.getStringList('goalDays') ?? []).toSet();
     _scheduleUnreviewed();
   }
@@ -155,8 +159,7 @@ class UserData extends ChangeNotifier {
   }
 
   /// Signs in the top box (answered right at 1, 3, 7 and 14 days).
-  int masteredCount(List<Sign> all) =>
-      all.where((s) => (_reviews[s.key]?.box ?? 0) == reviewDays.length - 1).length;
+  int masteredCount(List<Sign> all) => all.where((s) => (_reviews[s.key]?.box ?? 0) == reviewDays.length - 1).length;
 
   /// Updates the schedule after a question about [s] in a quiz or review.
   /// A right answer only counts once the sign is due, so a quiz just after
@@ -398,6 +401,66 @@ class UserData extends ChangeNotifier {
     return best;
   }
 
+  // ---- Sign Sort -------------------------------------------------------------
+  /// 1 XP per sign sorted right.
+  static int signSortXp(int correct) => correct;
+
+  int get signSortBestScore => _bestScores['signsort:score'] ?? 0;
+
+  /// Saves a finished game and returns true if it is a new best score.
+  bool recordSignSort({required int score, required int correct}) {
+    recordActivity();
+    _addXp(signSortXp(correct), save: false);
+    _bumpStat('signSortGames', save: false);
+    _stats['signSortCorrect'] = stat('signSortCorrect') + correct;
+    final best = score > signSortBestScore;
+    if (best) {
+      _bestScores['signsort:score'] = score;
+      _prefs.setString('bestScores', jsonEncode(_bestScores));
+    }
+    _saveStats();
+    return best;
+  }
+
+  // ---- Sign Puzzle -----------------------------------------------------------
+  // Stats per game: wins by guesses used ("puzzleIn3"), and the win streak.
+  // The current streak stays on this phone; the best one syncs.
+
+  /// 1 XP plus 1 per guess left over: 2 (in six) – 7 (in one).
+  static int puzzleXp({required bool won, required int guesses}) => won ? 1 + (7 - guesses) : 0;
+
+  int get puzzlePlayed => stat('puzzleGames');
+
+  int get puzzleWins => stat('puzzleWins');
+
+  /// How many puzzles were solved in 1, 2, ... 6 guesses.
+  List<int> get puzzleDistribution => [for (var n = 1; n <= 6; n++) stat('puzzleIn$n')];
+
+  /// Games won in a row, up to the last one.
+  int get puzzleStreak => _prefs.getInt('puzzleStreak') ?? 0;
+
+  int get puzzleBestStreak => _bestScores['puzzle:streak'] ?? 0;
+
+  /// Saves a finished game. Returns the XP earned.
+  int recordPuzzle({required bool won, required int guesses}) {
+    recordActivity();
+    final xp = puzzleXp(won: won, guesses: guesses);
+    _addXp(xp, save: false);
+    _bumpStat('puzzleGames', save: false);
+    final streak = won ? puzzleStreak + 1 : 0;
+    _prefs.setInt('puzzleStreak', streak);
+    if (won) {
+      _bumpStat('puzzleWins', save: false);
+      _bumpStat('puzzleIn$guesses', save: false);
+      if (streak > puzzleBestStreak) {
+        _bestScores['puzzle:streak'] = streak;
+        _prefs.setString('bestScores', jsonEncode(_bestScores));
+      }
+    }
+    _saveStats();
+    return xp;
+  }
+
   // ---- Odd One Out -----------------------------------------------------------
   /// 2 XP per right answer.
   static int oddOneOutXp(int correct) => 2 * correct;
@@ -499,11 +562,29 @@ class UserData extends ChangeNotifier {
 
   /// Counts a duel's final result once (for the "Champion" badge). Duels
   /// already counted on this phone are remembered, so it's counted once.
-  void recordDuelResult(String duelId, {required bool won}) {
+  /// A co-op goal reached counts for "Dream Team" and earns the team bonus.
+  void recordDuelResult(String duelId, {required bool won, bool coop = false}) {
     final counted = (_prefs.getStringList('countedDuels') ?? []).toSet();
     if (!counted.add(duelId)) return;
     _prefs.setStringList('countedDuels', counted.toList());
-    if (won) _bumpStat('duelsWon');
+    if (!won) return;
+    if (coop) {
+      _addXp(coopBonusXp, save: false);
+      _bumpStat('coopGoals');
+    } else {
+      _bumpStat('duelsWon');
+    }
+  }
+
+  /// Co-op: 1 XP per sign made, and [coopBonusXp] each when the team
+  /// reaches its goal.
+  static int coopXp(int signs) => signs;
+  static const coopBonusXp = 10;
+
+  /// Saves this player's co-op turn.
+  void recordCoop({required int signs}) {
+    _addXp(coopXp(signs), save: false);
+    countDuelPlayed();
   }
 
   // ---- True or False ---------------------------------------------------------
@@ -669,8 +750,8 @@ class UserData extends ChangeNotifier {
   List<DateTime> get _sortedActiveDays => _activeDays.map(DateTime.parse).toList()..sort();
 
   /// True if the user was active on a Saturday and the Sunday after it.
-  bool get hadActiveWeekend => _sortedActiveDays.any(
-      (d) => d.weekday == DateTime.saturday && isActiveOn(DateTime(d.year, d.month, d.day + 1)));
+  bool get hadActiveWeekend =>
+      _sortedActiveDays.any((d) => d.weekday == DateTime.saturday && isActiveOn(DateTime(d.year, d.month, d.day + 1)));
 
   /// True if the user ever came back after 7 or more days away.
   bool get cameBack {
@@ -770,6 +851,7 @@ class UserData extends ChangeNotifier {
     _reviews.clear();
     _goalDays.clear();
     _goalJustReached = false;
+    _prefs.remove('puzzleStreak');
     _prefs.remove('countedDuels');
     _saveAll();
   }

@@ -205,13 +205,16 @@ void main() {
       await _pumpPhone(tester, const QuizScreen(type: QuizType.review));
       expect(find.text('1 / 1'), findsOneWidget);
 
-      final options = [
-        for (final e in find.descendant(of: find.byType(OutlinedButton), matching: find.byType(Text)).evaluate())
-          (e.widget as Text).data!,
-      ];
-      final right = find.text(options.firstWhere((t) => t.startsWith('A — ')));
-      await tester.tap(find.text(options.firstWhere((t) => !t.startsWith('A — '))));
+      final right = find.byKey(const ValueKey('option-alphabet:A'));
+      final wrong = find.byWidgetPredicate(
+        (w) =>
+            w.key is ValueKey<String> &&
+            (w.key! as ValueKey<String>).value.startsWith('option-') &&
+            w.key != right.evaluate().single.widget.key,
+      );
+      await tester.tap(wrong.first);
       await _settle(tester);
+      // Missed, so it isn't over yet.
       await tester.tap(find.text('Next'));
       await _settle(tester);
 
@@ -220,7 +223,7 @@ void main() {
       expect(UserData.instance.toJson()['reviews']['alphabet:A']['b'], 0);
       await tester.tap(right);
       await _settle(tester);
-      await tester.tap(find.text('Next'));
+      await tester.tap(find.text('See results'));
       await _settle(tester);
 
       expect(find.text('Quiz result'), findsOneWidget);

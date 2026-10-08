@@ -5,6 +5,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/sign.dart';
 import '../models/sign_mode.dart';
 import 'account.dart';
+import 'coop_sprint_game.dart';
 import 'sign_motion.dart';
 import 'sign_repository.dart';
 import 'speed_run_words.dart';
@@ -15,7 +16,10 @@ enum DuelGame {
   quiz('Quiz', '❓'),
   memory('Memory Match', '🧠'),
   speedrun('Speed Run', '⚡'),
-  truefalse('True or False', '✅');
+  truefalse('True or False', '✅'),
+
+  /// Co-op: both players' signs add up toward a team goal.
+  coop('Co-op Sprint', '🤝');
 
   const DuelGame(this.title, this.emoji);
 
@@ -28,6 +32,7 @@ enum DuelGame {
   /// What the score counts, e.g. "18 moves".
   String scoreText(int score) => switch (this) {
     memory => '$score moves',
+    coop => '$score signs',
     _ => '$score pts',
   };
 }
@@ -139,6 +144,14 @@ class Duel {
   List<SpeedRunWord> get words => [for (final w in content) SpeedRunWord.fromJson(w)];
 
   List<TfCard> get tfCards => [for (final c in content) TfCard.fromJson(c)];
+
+  /// Co-op: the sign keys to make, in order.
+  List<String> get coopSigns => [for (final c in content) c['sign'] as String];
+
+  bool get isCoop => game == DuelGame.coop;
+
+  /// Co-op: signs both players made so far.
+  int get teamTotal => players.fold(0, (a, p) => a + (p.finished ? p.score ?? 0 : 0));
   final DateTime createdAt;
   final DateTime expiresAt;
   final List<DuelPlayer> players;
@@ -157,10 +170,11 @@ class Duel {
   DuelOutcome get outcome => outcomeFor(Account.instance.user?.id);
 
   /// Better score wins (higher, or fewer moves in Memory); on a tie, the
-  /// faster player.
+  /// faster player. Co-op is won (by both) when the team reaches the goal.
   DuelOutcome outcomeFor(String? userId) {
     final me = playerFor(userId), them = opponentOf(userId);
     if (me == null || them == null || !me.finished || !them.finished) return DuelOutcome.waiting;
+    if (isCoop) return teamTotal >= CoopSprint.goal ? DuelOutcome.won : DuelOutcome.lost;
     if (me.score != them.score) {
       return (me.score! > them.score!) != game.lowerWins ? DuelOutcome.won : DuelOutcome.lost;
     }
@@ -237,6 +251,13 @@ class DuelService {
     return words.take(speedRunWords).toList();
   }
 
+  /// Signs the camera can recognise in [mode] and that have a photo to
+  /// hint with; not J or Z, which are signed with a movement.
+  static List<Sign> coopPool(List<Sign> signs, SignMode mode) => [
+    for (final s in signs)
+      if (s.mode == mode && s.recognizable && s.hasImage && !(mode == SignMode.alphabet && 'JZ'.contains(s.label))) s,
+  ];
+
   /// Makes the content for [game], creates the duel and returns it.
   /// Speed Run always uses letters; True or False mixes every kind.
   static Future<Duel> start(DuelGame game, SignMode mode) async {
@@ -257,6 +278,9 @@ class DuelService {
           w.toJson(),
       ],
       DuelGame.truefalse => [for (final c in await TrueFalseGame.makeCards(signs)) c.toJson()],
+      DuelGame.coop => [
+        for (final key in CoopSprint.makeList([for (final s in coopPool(signs, mode)) s.key], Random())) {'sign': key},
+      ],
     };
     final created = await create(category, content, game: game);
     return fetch(created.id);

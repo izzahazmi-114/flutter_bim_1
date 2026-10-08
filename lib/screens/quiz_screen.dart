@@ -1,5 +1,4 @@
 import 'dart:async';
-import '../theme/app_theme.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -11,6 +10,10 @@ import '../models/sign_mode.dart';
 import '../services/sfx.dart';
 import '../services/sign_repository.dart';
 import '../services/user_data.dart';
+import '../theme/learn_style.dart';
+import '../widgets/confetti.dart';
+import '../widgets/game_kit.dart';
+import '../widgets/glow_button.dart';
 import '../widgets/mascot.dart';
 import '../widgets/recognition_camera.dart';
 import '../widgets/sign_image.dart';
@@ -18,6 +21,31 @@ import '../widgets/xp_chip.dart';
 
 /// [review] asks the signs due in the review schedule, as picture questions.
 enum QuizType { picture, camera, review }
+
+/// Each quiz's look, shared by its card on the Learn tab and its screens.
+extension QuizTypeStyle on QuizType {
+  String get title => switch (this) {
+    QuizType.picture => 'Picture quiz',
+    QuizType.camera => 'Camera quiz',
+    QuizType.review => 'Review',
+  };
+
+  String get emoji => switch (this) {
+    QuizType.picture => '🖼️',
+    QuizType.camera => '📷',
+    QuizType.review => '🔁',
+  };
+
+  /// Gradient, light to dark.
+  List<Color> get colors => switch (this) {
+    QuizType.picture => const [Color(0xFFFACC15), Color(0xFFF97316)],
+    QuizType.camera => const [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+    QuizType.review => const [Color(0xFF14B8A6), Color(0xFF0EA5E9)],
+  };
+
+  /// For text and outlines: the gradient's darker end.
+  Color get accent => colors.last;
+}
 
 class QuizScreen extends StatefulWidget {
   /// [mode] null = all categories (not for the camera quiz).
@@ -151,48 +179,66 @@ class _QuizScreenState extends State<QuizScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final title = switch (widget.type) {
-      QuizType.picture => 'Picture quiz · ${widget.mode?.title ?? 'All'}',
-      QuizType.camera => 'Camera quiz · ${widget.mode!.title}',
-      QuizType.review => 'Review',
+    final type = widget.type;
+    final category = switch (type) {
+      QuizType.review => null,
+      _ => widget.mode?.title ?? 'All signs',
     };
     return Scaffold(
-      appBar: AppBar(title: Text(title)),
+      appBar: AppBar(
+        title: Text('${type.emoji} ${type.title}'),
+        actions: [
+          if (category != null)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: _CategoryChip(mode: widget.mode, label: category),
+            ),
+        ],
+      ),
       body: !_loaded
           ? const Center(child: CircularProgressIndicator())
           : _questions.isEmpty
           ? const _NothingToAsk()
-          : Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: LinearProgressIndicator(
-                          value: _index / _questions.length,
-                          borderRadius: BorderRadius.circular(4),
+          : SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                    child: Row(
+                      children: [
+                        HudPill.text('${_index + 1} / ${_questions.length}', color: type.accent),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: _QuizProgress(value: _index / _questions.length, colors: type.colors),
                         ),
-                      ),
-                      const SizedBox(width: 12),
-                      Text('${_index + 1} / ${_questions.length}'),
-                    ],
+                        const SizedBox(width: 10),
+                        HudPill.text('✅ ${_results.where((r) => r).length}', color: const Color(0xFF16A34A)),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: widget.type != QuizType.camera
-                      ? _PictureQuestion(
-                          key: ValueKey(_index),
-                          sign: _current,
-                          options: _optionsFor(_current),
-                          onAnswered: _answer,
-                        )
-                      : _buildCameraQuestion(context),
-                ),
-              ],
+                  Expanded(
+                    child: type != QuizType.camera
+                        ? _PictureQuestion(
+                            key: ValueKey(_index),
+                            sign: _current,
+                            options: _optionsFor(_current),
+                            colors: type.colors,
+                            isLast: _isLast,
+                            onAnswered: _answer,
+                          )
+                        : _buildCameraQuestion(context),
+                  ),
+                ],
+              ),
             ),
     );
   }
+
+  /// Whether answering the current question [right] ends the quiz (a missed
+  /// review sign is asked again first).
+  bool _isLast(bool right) =>
+      _index == _questions.length - 1 && (right || widget.type != QuizType.review || _retried.contains(_current.key));
 
   /// Correct answer + 3 wrong ones from the same category (harder than mixing
   /// letters with words).
@@ -203,9 +249,9 @@ class _QuizScreenState extends State<QuizScreen> {
   }
 
   Widget _buildCameraQuestion(BuildContext context) {
-    final theme = Theme.of(context);
     final sign = _current;
     final camera = _camera!;
+    final colors = QuizType.camera.colors;
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: camera),
@@ -214,76 +260,110 @@ class _QuizScreenState extends State<QuizScreen> {
       child: BlocListener<RecognitionCubit, RecognitionState>(
         listenWhen: (p, c) => c.stableSign != null && p.stableSign != c.stableSign,
         listener: (context, state) => _onCameraSign(state.stableSign!),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text('Sign this:', style: theme.textTheme.bodyMedium),
-                        Text(sign.label, style: theme.textTheme.displaySmall?.copyWith(fontWeight: FontWeight.bold)),
-                        Text(sign.english, style: theme.textTheme.titleMedium),
-                      ],
-                    ),
-                  ),
-                  if (_showHint)
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: SignImage(sign, width: 96, height: 72, fit: BoxFit.cover),
-                    )
-                  else
-                    TextButton.icon(
-                      icon: const Icon(Icons.lightbulb_outline),
-                      label: const Text('Hint'),
-                      onPressed: () => setState(() => _showHint = true),
-                    ),
-                ],
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+          child: Column(
+            children: [
+              _SignThisCard(
+                key: ValueKey(_index),
+                sign: sign,
+                colors: colors,
+                showHint: _showHint,
+                onHint: () => setState(() => _showHint = true),
               ),
-            ),
-            const SizedBox(height: 8),
-            const Expanded(child: RecognitionCamera()),
-            BlocSelector<RecognitionCubit, RecognitionState, String?>(
-              selector: (s) => s.stableLabel,
-              builder: (context, seen) {
-                return Card(
-                  margin: const EdgeInsets.all(12),
-                  color: _cameraSolved ? Colors.green.shade100 : null,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 8, 8),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            _cameraSolved
-                                ? 'Correct! ✓'
-                                : seen == null
-                                ? 'Show the sign to the camera…'
-                                : 'I see "$seen" — keep trying',
-                            style: theme.textTheme.titleMedium?.copyWith(
-                              color: _cameraSolved ? Colors.green.shade900 : null,
-                            ),
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: _cameraSolved
-                              ? null
-                              : () {
-                                  Sfx.play(Sound.wrong);
-                                  _answer(false);
-                                },
-                          child: const Text('Skip'),
-                        ),
-                      ],
+              const SizedBox(height: 12),
+              Expanded(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 250),
+                  padding: const EdgeInsets.all(3),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: _cameraSolved ? const [Color(0xFF4ADE80), Color(0xFF16A34A)] : colors,
                     ),
+                    borderRadius: BorderRadius.circular(27),
+                    boxShadow: [
+                      BoxShadow(
+                        color: (_cameraSolved ? const Color(0xFF22C55E) : colors.last).withValues(alpha: 0.3),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
                   ),
-                );
-              },
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [const RecognitionCamera(), if (_cameraSolved) const _SolvedOverlay()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              BlocSelector<RecognitionCubit, RecognitionState, String?>(
+                selector: (s) => s.stableLabel,
+                builder: (context, seen) => _CameraStatus(
+                  solved: _cameraSolved,
+                  seen: seen,
+                  onSkip: _cameraSolved
+                      ? null
+                      : () {
+                          Sfx.play(Sound.wrong);
+                          _answer(false);
+                        },
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The quiz's category in the app bar.
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({required this.mode, required this.label});
+
+  final SignMode? mode;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final mode = this.mode;
+    final color = mode == null ? const Color(0xFFF59E0B) : LearnStyle.of(mode).color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+      decoration: BoxDecoration(color: color.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
+      child: Text(
+        '${mode == null ? '🌟' : LearnStyle.of(mode).emoji} $label',
+        style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 12),
+      ),
+    );
+  }
+}
+
+/// A rounded gradient bar that slides to [value].
+class _QuizProgress extends StatelessWidget {
+  const _QuizProgress({required this.value, required this.colors});
+
+  final double value;
+  final List<Color> colors;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 12,
+      decoration: BoxDecoration(color: colors.last.withValues(alpha: 0.15), borderRadius: BorderRadius.circular(999)),
+      child: TweenAnimationBuilder<double>(
+        tween: Tween(end: value),
+        duration: const Duration(milliseconds: 400),
+        curve: Curves.easeOutCubic,
+        builder: (context, v, _) => FractionallySizedBox(
+          alignment: Alignment.centerLeft,
+          widthFactor: max(0.04, v),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: colors),
+              borderRadius: BorderRadius.circular(999),
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -303,12 +383,14 @@ class _NothingToAsk extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Mascot(size: 120),
+            const Mascot(size: 120, mood: MascotMood.sleepy),
             const SizedBox(height: 12),
-            Text('All caught up!', style: theme.textTheme.titleLarge),
+            Text('All caught up!', style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900)),
             const SizedBox(height: 4),
-            const Text('Nothing to review right now. Learn new signs and they\'ll come back here.',
-                textAlign: TextAlign.center),
+            const Text(
+              'Nothing to review right now. Learn new signs and they\'ll come back here.',
+              textAlign: TextAlign.center,
+            ),
             const SizedBox(height: 16),
             FilledButton(onPressed: () => Navigator.of(context).pop(), child: const Text('OK')),
           ],
@@ -319,10 +401,21 @@ class _NothingToAsk extends StatelessWidget {
 }
 
 class _PictureQuestion extends StatefulWidget {
-  const _PictureQuestion({super.key, required this.sign, required this.options, required this.onAnswered});
+  const _PictureQuestion({
+    super.key,
+    required this.sign,
+    required this.options,
+    required this.colors,
+    required this.isLast,
+    required this.onAnswered,
+  });
 
   final Sign sign;
   final List<Sign> options;
+  final List<Color> colors;
+
+  /// Whether this answer ends the quiz: the button says "See results".
+  final bool Function(bool right) isLast;
   final ValueChanged<bool> onAnswered;
 
   @override
@@ -335,33 +428,90 @@ class _PictureQuestionState extends State<_PictureQuestion> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final picked = _picked;
+    final right = picked == widget.sign;
+    final last = picked != null && widget.isLast(right);
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
       children: [
-        Text('What does this sign mean?', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
+        // Bimo asks; after answering, Bimo reacts.
+        Row(
+          children: [
+            Mascot(
+              key: ValueKey(picked == null ? 'ask' : 'answered'),
+              size: 52,
+              mood: picked == null
+                  ? MascotMood.thinking
+                  : right
+                  ? MascotMood.happy
+                  : MascotMood.oops,
+              celebrateOnStart: picked != null && right,
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                decoration: BoxDecoration(
+                  color: theme.colorScheme.surfaceContainerHighest.withValues(alpha: 0.6),
+                  borderRadius: const BorderRadius.only(
+                    topRight: Radius.circular(18),
+                    bottomLeft: Radius.circular(18),
+                    bottomRight: Radius.circular(18),
+                    topLeft: Radius.circular(4),
+                  ),
+                ),
+                child: Text(
+                  picked == null
+                      ? 'What does this sign mean?'
+                      : right
+                      ? 'Betul! That\'s ${widget.sign.label} 🎉'
+                      : 'Not quite — it\'s ${widget.sign.label}',
+                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
         // Keep the answers visible without scrolling.
-        ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.32),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(AppTheme.radius),
-            child: SignImage(widget.sign, fit: BoxFit.contain),
+        Center(
+          child: Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(colors: widget.colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+              borderRadius: BorderRadius.circular(26),
+              boxShadow: [
+                BoxShadow(color: widget.colors.last.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8)),
+              ],
+            ),
+            child: Container(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.3),
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(16),
+                child: SignImage(widget.sign, fit: BoxFit.contain),
+              ),
+            ),
           ),
         ),
-        const SizedBox(height: 16),
-        for (final o in widget.options)
+        const SizedBox(height: 18),
+        for (final (i, o) in widget.options.indexed)
           Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: _OptionButton(
-              text: '${o.label} — ${o.english}',
-              state: _picked == null
+            padding: const EdgeInsets.only(bottom: 10),
+            child: _OptionTile(
+              key: ValueKey('option-${o.key}'),
+              letter: 'ABCD'[i],
+              sign: o,
+              accent: widget.colors.last,
+              state: picked == null
                   ? _OptionState.idle
                   : o == widget.sign
                   ? _OptionState.correct
-                  : o == _picked
+                  : o == picked
                   ? _OptionState.wrong
-                  : _OptionState.idle,
-              onTap: _picked != null
+                  : _OptionState.faded,
+              onTap: picked != null
                   ? null
                   : () {
                       Sfx.play(o == widget.sign ? Sound.correct : Sound.wrong);
@@ -369,43 +519,287 @@ class _PictureQuestionState extends State<_PictureQuestion> {
                     },
             ),
           ),
-        if (_picked != null) ...[
-          const SizedBox(height: 8),
-          FilledButton(onPressed: () => widget.onAnswered(_picked == widget.sign), child: const Text('Next')),
-        ],
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: picked == null
+              ? const SizedBox.shrink()
+              : Padding(
+                  padding: const EdgeInsets.only(top: 6),
+                  child: GlowButton(
+                    colors: right ? const [Color(0xFF4ADE80), Color(0xFF16A34A)] : widget.colors,
+                    label: last ? 'See results' : 'Next',
+                    icon: last ? Icons.emoji_events_rounded : Icons.arrow_forward_rounded,
+                    onPressed: () => widget.onAnswered(right),
+                  ),
+                ),
+        ),
       ],
     );
   }
 }
 
-enum _OptionState { idle, correct, wrong }
+enum _OptionState { idle, correct, wrong, faded }
 
-class _OptionButton extends StatelessWidget {
-  const _OptionButton({required this.text, required this.state, required this.onTap});
+/// An answer: a letter badge, the sign's label and (if different) meaning.
+class _OptionTile extends StatelessWidget {
+  const _OptionTile({
+    super.key,
+    required this.letter,
+    required this.sign,
+    required this.accent,
+    required this.state,
+    required this.onTap,
+  });
 
-  final String text;
+  static const _green = Color(0xFF22C55E);
+  static const _red = Color(0xFFEF4444);
+
+  final String letter;
+  final Sign sign;
+  final Color accent;
   final _OptionState state;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    final (Color? bg, IconData? icon) = switch (state) {
-      _OptionState.correct => (Colors.green.shade100, Icons.check_circle),
-      _OptionState.wrong => (Colors.red.shade100, Icons.cancel),
-      _OptionState.idle => (null, null),
+    final scheme = Theme.of(context).colorScheme;
+    final mark = switch (state) {
+      _OptionState.correct => _green,
+      _OptionState.wrong => _red,
+      _ => null,
     };
-    return OutlinedButton(
-      style: OutlinedButton.styleFrom(
-        backgroundColor: bg,
-        foregroundColor: bg != null ? Colors.black87 : null,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        alignment: Alignment.centerLeft,
+    final showMeaning = sign.english.toLowerCase() != sign.label.toLowerCase();
+    return AnimatedOpacity(
+      duration: const Duration(milliseconds: 200),
+      opacity: state == _OptionState.faded ? 0.5 : 1,
+      child: AnimatedScale(
+        duration: const Duration(milliseconds: 200),
+        scale: state == _OptionState.correct ? 1.02 : 1,
+        child: Material(
+          color: mark?.withValues(alpha: 0.12) ?? scheme.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: BorderSide(color: mark ?? scheme.outlineVariant, width: mark == null ? 1.5 : 2.5),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(color: mark ?? accent.withValues(alpha: 0.14), shape: BoxShape.circle),
+                    child: mark != null
+                        ? Icon(
+                            state == _OptionState.correct ? Icons.check_rounded : Icons.close_rounded,
+                            color: Colors.white,
+                            size: 20,
+                          )
+                        : Text(
+                            letter,
+                            style: TextStyle(color: accent, fontWeight: FontWeight.w900, fontSize: 15),
+                          ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(sign.label, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800)),
+                        if (showMeaning)
+                          Text(
+                            sign.english,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
-      onPressed: onTap ?? () {},
+    );
+  }
+}
+
+/// Camera quiz prompt: the word to sign, and a hint with its picture.
+class _SignThisCard extends StatelessWidget {
+  const _SignThisCard({
+    super.key,
+    required this.sign,
+    required this.colors,
+    required this.showHint,
+    required this.onHint,
+  });
+
+  final Sign sign;
+  final List<Color> colors;
+  final bool showHint;
+  final VoidCallback onHint;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.3), blurRadius: 14, offset: const Offset(0, 6))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const GameBubbles(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'SIGN THIS',
+                        style: TextStyle(
+                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 1.5,
+                        ),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          sign.label,
+                          style: const TextStyle(color: Colors.white, fontSize: 38, fontWeight: FontWeight.w900),
+                        ),
+                      ),
+                      if (sign.english.toLowerCase() != sign.label.toLowerCase())
+                        Text(sign.english, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 15)),
+                    ],
+                  ),
+                ),
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 250),
+                  child: showHint
+                      ? Container(
+                          key: const ValueKey('hint'),
+                          padding: const EdgeInsets.all(3),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(11),
+                            child: SignImage(sign, width: 92, height: 72, fit: BoxFit.cover),
+                          ),
+                        )
+                      : Material(
+                          key: const ValueKey('button'),
+                          color: Colors.white.withValues(alpha: 0.22),
+                          shape: const StadiumBorder(),
+                          child: InkWell(
+                            customBorder: const StadiumBorder(),
+                            onTap: onHint,
+                            child: const Padding(
+                              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              child: Text(
+                                '💡 Hint',
+                                style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                        ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A big green tick over the camera when the sign is right.
+class _SolvedOverlay extends StatelessWidget {
+  const _SolvedOverlay();
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: ColoredBox(
+        color: const Color(0xFF22C55E).withValues(alpha: 0.25),
+        child: Center(
+          child: TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.4, end: 1),
+            duration: const Duration(milliseconds: 400),
+            curve: Curves.elasticOut,
+            builder: (context, v, child) => Transform.scale(scale: v, child: child),
+            child: Container(
+              width: 96,
+              height: 96,
+              decoration: BoxDecoration(
+                color: const Color(0xFF22C55E),
+                shape: BoxShape.circle,
+                border: Border.all(color: Colors.white, width: 4),
+                boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 16)],
+              ),
+              child: const Icon(Icons.check_rounded, color: Colors.white, size: 60),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// What the camera sees, and Skip.
+class _CameraStatus extends StatelessWidget {
+  const _CameraStatus({required this.solved, required this.seen, required this.onSkip});
+
+  final bool solved;
+  final String? seen;
+  final VoidCallback? onSkip;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (emoji, text, color) = solved
+        ? ('🎉', 'Betul! Correct!', const Color(0xFF16A34A))
+        : seen == null
+        ? ('👀', 'Show the sign to the camera…', scheme.onSurfaceVariant)
+        : ('🤔', 'I see "$seen" — keep trying', const Color(0xFFF97316));
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 200),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+      decoration: BoxDecoration(
+        color: solved ? const Color(0xFF22C55E).withValues(alpha: 0.14) : scheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(999),
+      ),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: const TextStyle(fontSize: 16))),
-          if (icon != null) Icon(icon, color: state == _OptionState.correct ? Colors.green : Colors.red),
+          Text(emoji, style: const TextStyle(fontSize: 20)),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color, fontWeight: FontWeight.w800, fontSize: 15),
+            ),
+          ),
+          TextButton.icon(
+            onPressed: onSkip,
+            iconAlignment: IconAlignment.end,
+            icon: const Icon(Icons.skip_next_rounded),
+            label: const Text('Skip'),
+          ),
         ],
       ),
     );
@@ -433,77 +827,198 @@ class QuizResultScreen extends StatelessWidget {
     final theme = Theme.of(context);
     final correct = results.where((r) => r).length;
     final percent = (correct * 100 / results.length).round();
+    final great = percent >= 80;
     return Scaffold(
       appBar: AppBar(title: const Text('Quiz result')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
+      body: Stack(
         children: [
-          Center(
-            child: Mascot(
-              size: 130,
-              mood: percent == 100
-                  ? MascotMood.proud
-                  : percent >= 80
-                  ? MascotMood.happy
-                  : percent >= 50
-                  ? MascotMood.idle
-                  : MascotMood.oops,
-              celebrateOnStart: percent >= 80,
-            ),
-          ),
-          Center(
-            child: Text(
-              percent == 100
-                  ? 'Perfect! Bimo is so proud 🎉'
-                  : percent >= 80
-                  ? 'Hebat! Great job!'
-                  : percent >= 50
-                  ? 'Not bad — keep practising!'
-                  : "Don't give up, try again!",
-              style: theme.textTheme.titleMedium,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Center(
-            child: Text('$percent%', style: theme.textTheme.displayLarge?.copyWith(fontWeight: FontWeight.bold)),
-          ),
-          Center(child: Text('$correct of ${results.length} correct', style: theme.textTheme.titleMedium)),
-          XpChip(type == QuizType.review ? UserData.reviewXp(correct) : UserData.quizXp(percent)),
-          if (newBest)
-            const Padding(
-              padding: EdgeInsets.only(top: 8),
-              child: Center(
-                child: Chip(
-                  avatar: Icon(Icons.emoji_events, color: Colors.amber),
-                  label: Text('New best score!'),
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            children: [
+              _ScoreCard(type: type, percent: percent, correct: correct, total: results.length),
+              const SizedBox(height: 12),
+              Row(
+                children: [
+                  Expanded(
+                    child: GameStat(emoji: '✅', value: '$correct', label: 'right'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GameStat(emoji: '❌', value: '${results.length - correct}', label: 'missed'),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: GameStat(
+                      emoji: mode == null ? type.emoji : LearnStyle.of(mode!).emoji,
+                      value: mode?.title ?? (type == QuizType.review ? 'Review' : 'All'),
+                      label: 'category',
+                    ),
+                  ),
+                ],
+              ),
+              XpChip(type == QuizType.review ? UserData.reviewXp(correct) : UserData.quizXp(percent)),
+              if (newBest)
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Center(
+                    child: Chip(
+                      avatar: Icon(Icons.emoji_events, color: Colors.amber),
+                      label: Text('New best score!'),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-          const SizedBox(height: 24),
-          for (var i = 0; i < questions.length; i++)
-            ListTile(
-              leading: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: SignImage(questions[i], width: 56, height: 42, fit: BoxFit.cover),
-              ),
-              title: Text(questions[i].label),
-              subtitle: Text(questions[i].english),
-              trailing: Icon(
-                results[i] ? Icons.check_circle : Icons.cancel,
-                color: results[i] ? Colors.green : Colors.red,
-              ),
-            ),
-          const SizedBox(height: 16),
-          if (type != QuizType.review)
-            FilledButton(
-              onPressed: () => Navigator.of(context).pushReplacement(
-                MaterialPageRoute(
-                  builder: (_) => QuizScreen(type: type, mode: mode),
+              const SizedBox(height: 20),
+              Text('Your answers', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+              const SizedBox(height: 8),
+              for (var i = 0; i < questions.length; i++) _AnswerRow(sign: questions[i], right: results[i]),
+              const SizedBox(height: 16),
+              if (type != QuizType.review) ...[
+                GlowButton(
+                  colors: type.colors,
+                  label: 'Try again',
+                  icon: Icons.replay_rounded,
+                  onPressed: () => Navigator.of(context).pushReplacement(
+                    MaterialPageRoute(
+                      builder: (_) => QuizScreen(type: type, mode: mode),
+                    ),
+                  ),
                 ),
+                const SizedBox(height: 8),
+              ],
+              OutlinedButton(
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+                ),
+                onPressed: () => Navigator.of(context).pop(),
+                child: const Text('Done'),
               ),
-              child: const Text('Try again'),
+            ],
+          ),
+          if (great) const Positioned.fill(child: IgnorePointer(child: Confetti(pieces: 50))),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bimo, a headline and the percentage counting up, on the quiz's gradient.
+class _ScoreCard extends StatelessWidget {
+  const _ScoreCard({required this.type, required this.percent, required this.correct, required this.total});
+
+  final QuizType type;
+  final int percent;
+  final int correct;
+  final int total;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = type.colors;
+    return Container(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: colors, begin: Alignment.topCenter, end: Alignment.bottomCenter),
+        borderRadius: BorderRadius.circular(28),
+        boxShadow: [BoxShadow(color: colors.last.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Stack(
+        children: [
+          const GameBubbles(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+            child: Column(
+              children: [
+                Mascot(
+                  size: 110,
+                  mood: percent == 100
+                      ? MascotMood.proud
+                      : percent >= 80
+                      ? MascotMood.happy
+                      : percent >= 50
+                      ? MascotMood.idle
+                      : MascotMood.oops,
+                  celebrateOnStart: percent >= 80,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  percent == 100
+                      ? 'Perfect! Bimo is so proud 🎉'
+                      : percent >= 80
+                      ? 'Hebat! Great job!'
+                      : percent >= 50
+                      ? 'Not bad — keep practising!'
+                      : "Don't give up, try again!",
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(color: Colors.white, fontSize: 19, fontWeight: FontWeight.w900),
+                ),
+                TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: percent.toDouble()),
+                  duration: const Duration(milliseconds: 1200),
+                  curve: Curves.easeOutCubic,
+                  builder: (context, v, _) => Text(
+                    '${v.round()}%',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 56,
+                      fontWeight: FontWeight.w900,
+                      shadows: [Shadow(color: Colors.black26, blurRadius: 12, offset: Offset(0, 3))],
+                    ),
+                  ),
+                ),
+                Text(
+                  '$correct of $total correct',
+                  style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w700),
+                ),
+              ],
             ),
-          TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Done')),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// One question on the results: its picture, label, meaning and ✓ / ✗.
+class _AnswerRow extends StatelessWidget {
+  const _AnswerRow({required this.sign, required this.right});
+
+  final Sign sign;
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final color = right ? const Color(0xFF22C55E) : const Color(0xFFEF4444);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(8),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withValues(alpha: 0.35)),
+      ),
+      child: Row(
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: SignImage(sign, width: 56, height: 46, fit: BoxFit.cover, decodeWidth: 56),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(sign.label, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                Text(sign.english, style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 13)),
+              ],
+            ),
+          ),
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(right ? Icons.check_rounded : Icons.close_rounded, color: Colors.white, size: 18),
+          ),
         ],
       ),
     );

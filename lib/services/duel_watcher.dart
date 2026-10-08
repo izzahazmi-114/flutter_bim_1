@@ -47,7 +47,7 @@ class DuelWatcher extends ChangeNotifier with WidgetsBindingObserver {
   /// announce it again, and count it for the badges.
   void markSeen(Duel duel) {
     if (duel.outcome == DuelOutcome.waiting) return;
-    UserData.instance.recordDuelResult(duel.id, won: duel.outcome == DuelOutcome.won);
+    UserData.instance.recordDuelResult(duel.id, won: duel.outcome == DuelOutcome.won, coop: duel.isCoop);
     _queue.removeWhere((d) => d.id == duel.id);
     if (_seen.add(duel.id)) _save();
   }
@@ -79,7 +79,7 @@ class DuelWatcher extends ChangeNotifier with WidgetsBindingObserver {
       for (final d in duels) {
         if (d.outcome == DuelOutcome.waiting || _seen.contains(d.id)) continue;
         _seen.add(d.id);
-        UserData.instance.recordDuelResult(d.id, won: d.outcome == DuelOutcome.won);
+        UserData.instance.recordDuelResult(d.id, won: d.outcome == DuelOutcome.won, coop: d.isCoop);
         if (!first) {
           _queue.add(d);
           added = true;

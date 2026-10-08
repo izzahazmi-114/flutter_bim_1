@@ -1,6 +1,7 @@
 import 'package:flutter_tts/flutter_tts.dart';
 
 import 'app_settings.dart';
+import 'music.dart';
 
 /// Text-to-speech in Malay (falls back to the device default voice if no
 /// Malay voice is installed).
@@ -18,6 +19,11 @@ class Speech {
       if (await _tts.isLanguageAvailable('ms-MY') == true) {
         await _tts.setLanguage('ms-MY');
       }
+      // The theme song dips while a word is spoken.
+      _tts.setStartHandler(() => Music.instance.duck(true));
+      _tts.setCompletionHandler(() => Music.instance.duck(false));
+      _tts.setCancelHandler(() => Music.instance.duck(false));
+      _tts.setErrorHandler((_) => Music.instance.duck(false));
       _ready = true;
     }
     await _tts.setSpeechRate(AppSettings.instance.speechRate);

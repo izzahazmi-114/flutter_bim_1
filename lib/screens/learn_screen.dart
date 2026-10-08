@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -8,6 +10,7 @@ import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../theme/learn_style.dart';
+import '../widgets/game_kit.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/streak_card.dart';
 import 'bimo_says_screen.dart';
@@ -22,6 +25,8 @@ import 'sign_defender_screen.dart';
 import 'sign_builder_screen.dart';
 import 'sign_detail_screen.dart';
 import 'sign_hangman_screen.dart';
+import 'sign_puzzle_screen.dart';
+import 'sign_sort_screen.dart';
 import 'speed_run_screen.dart';
 import 'topics_screen.dart';
 import 'true_false_screen.dart';
@@ -68,27 +73,26 @@ class LearnScreen extends StatelessWidget {
                     Text('Test yourself', style: shad.textTheme.h4),
                     Text('Quick quizzes to check what you remember', style: shad.textTheme.muted),
                     const SizedBox(height: 12),
-                    const IntrinsicHeight(
+                    IntrinsicHeight(
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           Expanded(
                             child: _QuizCard(
-                              emoji: '🖼️',
                               title: 'Picture quiz',
                               subtitle: 'See a sign, pick its meaning',
                               type: QuizType.picture,
-                              colors: [Color(0xFFFACC15), Color(0xFFF97316)],
+                              art: _PictureQuizArt(sample: _quizSample(all)),
                             ),
                           ),
-                          SizedBox(width: 12),
-                          Expanded(
+                          const SizedBox(width: 12),
+                          const Expanded(
                             child: _QuizCard(
-                              emoji: '📷',
                               title: 'Camera quiz',
                               subtitle: 'See a word, sign it',
                               type: QuizType.camera,
-                              colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+                              camera: true,
+                              art: _CameraQuizArt(),
                             ),
                           ),
                         ],
@@ -122,6 +126,22 @@ class LearnScreen extends StatelessWidget {
                           colors: const [Color(0xFFF59E0B), Color(0xFFF97316)],
                           best: data.oddOneOutBestScore,
                           open: () => const OddOneOutScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🗂️',
+                          title: 'Sign Sort',
+                          subtitle: 'Swipe each sign into its topic',
+                          colors: const [Color(0xFF84CC16), Color(0xFF16A34A)],
+                          best: data.signSortBestScore,
+                          open: () => const SignSortScreen(),
+                        ),
+                        _GameTile(
+                          emoji: '🟩',
+                          title: 'Sign Puzzle',
+                          subtitle: 'Guess the hidden word in 6 tries',
+                          colors: const [Color(0xFF16A34A), Color(0xFFCA8A04)],
+                          badge: data.puzzleBestStreak > 0 ? 'Best streak ${data.puzzleBestStreak}' : null,
+                          open: () => const SignPuzzleScreen(),
                         ),
                         _GameTile(
                           emoji: '🧱',
@@ -201,6 +221,15 @@ class LearnScreen extends StatelessWidget {
   }
 
   /// Same sign all day, a different one tomorrow.
+  /// A word sign with a photo for the picture quiz card; a different one
+  /// each day, and not the sign of the day.
+  static Sign? _quizSample(List<Sign> all) {
+    final photos = all.where((s) => s.mode == SignMode.word && s.hasImage).toList();
+    if (photos.isEmpty) return null;
+    final day = DateTime.now().difference(DateTime(2024)).inDays;
+    return photos[(day * 7 + 3) % photos.length];
+  }
+
   static Sign _signOfTheDay(List<Sign> all) {
     final now = DateTime.now();
     final day = DateTime.utc(now.year, now.month, now.day).millisecondsSinceEpoch ~/ Duration.millisecondsPerDay;
@@ -473,7 +502,9 @@ class _Peek extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: Theme.of(context).scaffoldBackgroundColor, width: 2),
                 ),
-                child: ClipOval(child: SignImage(signs[i], fit: BoxFit.cover, decodeWidth: size)),
+                child: ClipOval(
+                  child: SignImage(signs[i], fit: BoxFit.cover, decodeWidth: size),
+                ),
               ),
             ),
         ],
@@ -484,39 +515,27 @@ class _Peek extends StatelessWidget {
 
 class _QuizCard extends StatelessWidget {
   const _QuizCard({
-    required this.emoji,
     required this.title,
     required this.subtitle,
     required this.type,
-    required this.colors,
+    required this.art,
+    this.camera = false,
   });
 
-  final String emoji;
   final String title;
   final String subtitle;
   final QuizType type;
-  final List<Color> colors;
+
+  /// The little scene at the top of the card.
+  final Widget art;
+  final bool camera;
 
   Future<void> _start(BuildContext context) async {
-    final modes = type == QuizType.picture ? <SignMode?>[null, ...SignMode.values] : SignMode.values;
     final mode = await showModalBottomSheet<(SignMode?,)>(
       context: context,
+      isScrollControlled: true,
       showDragHandle: true,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text('Choose a category', style: Theme.of(context).textTheme.titleMedium),
-            for (final m in modes)
-              ListTile(
-                leading: Text(m == null ? '🌟' : LearnStyle.of(m).emoji, style: const TextStyle(fontSize: 22)),
-                title: Text(m?.title ?? 'All signs'),
-                trailing: _BestScore(quizId: QuizScreen.quizId(type, m)),
-                onTap: () => Navigator.pop(context, (m,)),
-              ),
-          ],
-        ),
-      ),
+      builder: (context) => _CategorySheet(type: type),
     );
     if (mode == null || !context.mounted) return;
     Navigator.of(context).push(
@@ -526,10 +545,20 @@ class _QuizCard extends StatelessWidget {
     );
   }
 
+  /// Best score over all of this quiz's categories, or null if never played.
+  int? get _best {
+    final scores = [
+      for (final m in <SignMode?>[null, ...SignMode.values]) UserData.instance.bestScore(QuizScreen.quizId(type, m)),
+    ].whereType<int>();
+    return scores.isEmpty ? null : scores.reduce(max);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final best = _best;
+    final colors = type.colors;
     return Material(
-      borderRadius: BorderRadius.circular(AppTheme.radius + 4),
+      borderRadius: BorderRadius.circular(AppTheme.radius + 6),
       clipBehavior: Clip.antiAlias,
       child: Ink(
         decoration: BoxDecoration(
@@ -537,26 +566,486 @@ class _QuizCard extends StatelessWidget {
         ),
         child: InkWell(
           onTap: () => _start(context),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(emoji, style: const TextStyle(fontSize: 32)),
-                const SizedBox(height: 12),
-                Text(
-                  title,
-                  style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+          child: Stack(
+            children: [
+              // Soft bubbles, like the game tiles.
+              Positioned(right: -30, bottom: -30, child: _Bubble(size: 110, alpha: 0.12)),
+              Positioned(left: -18, top: 70, child: _Bubble(size: 48, alpha: 0.10)),
+              Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    SizedBox(height: 104, width: double.infinity, child: art),
+                    const SizedBox(height: 10),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            style: const TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w900),
+                          ),
+                        ),
+                        if (camera)
+                          Tooltip(
+                            message: 'Uses the camera',
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.2),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: const Text('📷', style: TextStyle(fontSize: 12)),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.92), fontSize: 12),
+                    ),
+                    const Spacer(),
+                    const SizedBox(height: 10),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.25),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        best == null ? 'Start ›' : '🏆 Best $best%',
+                        style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(subtitle, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
     );
   }
+}
+
+/// Pick a category for a quiz: a banner, then a tile per category with its
+/// best score.
+class _CategorySheet extends StatelessWidget {
+  const _CategorySheet({required this.type});
+
+  final QuizType type;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final modes = type == QuizType.picture ? <SignMode?>[null, ...SignMode.values] : SignMode.values;
+    final colors = type.colors;
+    final questions = type == QuizType.picture ? QuizScreen.pictureQuestions : QuizScreen.cameraQuestions;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 52,
+                    height: 52,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.22),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Text(type.emoji, style: const TextStyle(fontSize: 28)),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          type.title,
+                          style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w900),
+                        ),
+                        Text(
+                          '$questions questions · ${type == QuizType.camera ? 'uses the camera' : 'pick the meaning'}',
+                          style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text('Choose a category', style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900)),
+            const SizedBox(height: 10),
+            for (final m in modes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: _CategoryTile(type: type, mode: m, onTap: () => Navigator.pop(context, (m,))),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CategoryTile extends StatelessWidget {
+  const _CategoryTile({required this.type, required this.mode, required this.onTap});
+
+  final QuizType type;
+  final SignMode? mode;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final mode = this.mode;
+    final style = mode == null ? null : LearnStyle.of(mode);
+    final color = style?.color ?? const Color(0xFFF59E0B);
+    final best = UserData.instance.bestScore(QuizScreen.quizId(type, mode));
+    return Material(
+      color: color.withValues(alpha: 0.08),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(18),
+        side: BorderSide(color: color.withValues(alpha: 0.35), width: 1.5),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(12),
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(14)),
+                child: Text(style?.emoji ?? '🌟', style: const TextStyle(fontSize: 24)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(mode?.title ?? 'All signs', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w900)),
+                    Text(
+                      mode == null ? 'A mix of everything' : 'Only ${mode.title.toLowerCase()}',
+                      style: TextStyle(color: scheme.onSurfaceVariant, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ),
+              if (best != null) ...[
+                SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      CircularProgressIndicator(
+                        value: best / 100,
+                        strokeWidth: 4,
+                        color: color,
+                        backgroundColor: color.withValues(alpha: 0.18),
+                      ),
+                      Text(
+                        '$best%',
+                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: color),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+              ] else
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  margin: const EdgeInsets.only(right: 4),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.18),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    'New',
+                    style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w900),
+                  ),
+                ),
+              Icon(Icons.chevron_right_rounded, color: color),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Bubble extends StatelessWidget {
+  const _Bubble({required this.size, required this.alpha});
+
+  final double size;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: size,
+    height: size,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Colors.white.withValues(alpha: alpha),
+    ),
+  );
+}
+
+/// Picture quiz scene: a sign photo on a tilted card and three answers, one
+/// ticked.
+class _PictureQuizArt extends StatelessWidget {
+  const _PictureQuizArt({required this.sample});
+
+  final Sign? sample;
+
+  @override
+  Widget build(BuildContext context) {
+    final sample = this.sample;
+    return Row(
+      children: [
+        GameFloat(
+          tilt: -0.1,
+          amplitude: 4,
+          child: Container(
+            width: 74,
+            height: 92,
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(color: Colors.black.withValues(alpha: 0.18), blurRadius: 10, offset: const Offset(0, 4)),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: sample == null
+                  ? const ColoredBox(
+                      color: Color(0xFFFEF3C7),
+                      child: Center(child: Text('🤟', style: TextStyle(fontSize: 36))),
+                    )
+                  : SignImage(sample, fit: BoxFit.cover, decodeWidth: 74),
+            ),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (final (i, right) in const [false, true, false].indexed) ...[
+                if (i > 0) const SizedBox(height: 6),
+                _AnswerChip(right: right),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// One answer button in [_PictureQuizArt]: a blank line, or the right one.
+class _AnswerChip extends StatelessWidget {
+  const _AnswerChip({required this.right});
+
+  final bool right;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 22,
+      padding: const EdgeInsets.symmetric(horizontal: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: right ? 1 : 0.35),
+        borderRadius: BorderRadius.circular(8),
+        border: right ? Border.all(color: const Color(0xFF22C55E), width: 2) : null,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: right ? 0.75 : 0.6,
+              child: Container(
+                height: 5,
+                decoration: BoxDecoration(
+                  color: right ? const Color(0xFFF97316).withValues(alpha: 0.5) : Colors.white.withValues(alpha: 0.7),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+              ),
+            ),
+          ),
+          if (right) const Icon(Icons.check_circle_rounded, size: 14, color: Color(0xFF22C55E)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Camera quiz scene: a viewfinder with a waving hand, a scan line sweeping
+/// over it, a live dot and a "Betul!" bubble.
+class _CameraQuizArt extends StatefulWidget {
+  const _CameraQuizArt();
+
+  @override
+  State<_CameraQuizArt> createState() => _CameraQuizArtState();
+}
+
+class _CameraQuizArtState extends State<_CameraQuizArt> with SingleTickerProviderStateMixin {
+  late final _scan = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!MediaQuery.disableAnimationsOf(context) && !_scan.isAnimating) _scan.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _scan.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          right: 18,
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF1E1B4B).withValues(alpha: 0.55),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: Stack(
+                children: [
+                  const Positioned.fill(child: CustomPaint(painter: _ViewfinderPainter())),
+                  const Center(
+                    child: GameFloat(amplitude: 3, tilt: 0.12, child: Text('✋', style: TextStyle(fontSize: 42))),
+                  ),
+                  AnimatedBuilder(
+                    animation: _scan,
+                    builder: (context, _) => Align(
+                      alignment: Alignment(0, -0.8 + 1.6 * Curves.easeInOut.transform(_scan.value)),
+                      child: Container(
+                        height: 2,
+                        margin: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF67E8F9),
+                          boxShadow: [BoxShadow(color: const Color(0xFF67E8F9).withValues(alpha: 0.8), blurRadius: 8)],
+                        ),
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    left: 10,
+                    top: 8,
+                    child: Row(
+                      children: [
+                        Container(
+                          width: 7,
+                          height: 7,
+                          decoration: const BoxDecoration(color: Color(0xFFEF4444), shape: BoxShape.circle),
+                        ),
+                        const SizedBox(width: 4),
+                        const Text(
+                          'LIVE',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 9,
+                            fontWeight: FontWeight.w900,
+                            letterSpacing: 1,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          right: 0,
+          bottom: 4,
+          child: GameFloat(
+            phase: 1.5,
+            amplitude: 3,
+            tilt: 0.08,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(999),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.15), blurRadius: 6)],
+              ),
+              child: const Text(
+                '✓ Betul!',
+                style: TextStyle(color: Color(0xFF16A34A), fontSize: 11, fontWeight: FontWeight.w900),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// White corner brackets, like a camera app's focus frame.
+class _ViewfinderPainter extends CustomPainter {
+  const _ViewfinderPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const inset = 8.0, arm = 14.0;
+    final paint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.9)
+      ..strokeWidth = 3
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final r = Rect.fromLTRB(inset, inset, size.width - inset, size.height - inset);
+    for (final (corner, dx, dy) in [
+      (r.topLeft, 1.0, 1.0),
+      (r.topRight, -1.0, 1.0),
+      (r.bottomLeft, 1.0, -1.0),
+      (r.bottomRight, -1.0, -1.0),
+    ]) {
+      canvas.drawPath(
+        Path()
+          ..moveTo(corner.dx + dx * arm, corner.dy)
+          ..lineTo(corner.dx, corner.dy)
+          ..lineTo(corner.dx, corner.dy + dy * arm),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_ViewfinderPainter oldDelegate) => false;
 }
 
 /// Opens [DuelScreen].
@@ -594,7 +1083,7 @@ class _DuelCard extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        'Challenge a friend with a code',
+                        'Challenge or team up with a friend',
                         style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
                       ),
                     ],
@@ -914,17 +1403,5 @@ class _LeaderboardCard extends StatelessWidget {
         ),
       ),
     );
-  }
-}
-
-class _BestScore extends StatelessWidget {
-  const _BestScore({required this.quizId});
-
-  final String quizId;
-
-  @override
-  Widget build(BuildContext context) {
-    final best = UserData.instance.bestScore(quizId);
-    return Text(best == null ? '' : 'Best $best%', style: Theme.of(context).textTheme.labelLarge);
   }
 }

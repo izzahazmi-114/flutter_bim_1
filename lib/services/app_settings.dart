@@ -28,6 +28,14 @@ class AppSettings extends ChangeNotifier {
   bool get soundEffects => _prefs.getBool('soundEffects') ?? true;
   set soundEffects(bool v) => _set(() => _prefs.setBool('soundEffects', v));
 
+  /// The theme song, and how loud (0–1). Kept soft by default, under the
+  /// sound effects.
+  bool get music => _prefs.getBool('music') ?? true;
+  set music(bool v) => _set(() => _prefs.setBool('music', v));
+
+  double get musicVolume => _prefs.getDouble('musicVolume') ?? 0.35;
+  set musicVolume(double v) => _set(() => _prefs.setDouble('musicVolume', v));
+
   bool get saveHistory => _prefs.getBool('saveHistory') ?? true;
   set saveHistory(bool v) => _set(() => _prefs.setBool('saveHistory', v));
 

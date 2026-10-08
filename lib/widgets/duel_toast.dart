@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../services/coop_sprint_game.dart';
 import '../services/duel_service.dart';
 import 'duel_widgets.dart';
 import 'user_avatar.dart';
@@ -68,12 +69,16 @@ class _DuelToastState extends State<_DuelToast> with SingleTickerProviderStateMi
     final me = duel.me;
     final name = them?.name ?? 'Your friend';
     final (headline, emoji) = switch (duel.outcome) {
+      DuelOutcome.won when duel.isCoop => ('Team goal reached! 🎯', '🤝'),
+      DuelOutcome.lost when duel.isCoop => ('$name played — so close!', '🤝'),
       DuelOutcome.won => ('You won! 🏆', '🎉'),
       DuelOutcome.lost => ('$name won this time', '💪'),
       DuelOutcome.draw => ('It\'s a draw!', '🤝'),
       DuelOutcome.waiting => ('See the result', '⚔️'),
     };
-    final score = me?.score != null && them?.score != null
+    final score = duel.isCoop
+        ? 'Team ${duel.teamTotal}/${CoopSprint.goal} signs'
+        : me?.score != null && them?.score != null
         ? '${duel.game.scoreText(me!.score!)} vs ${duel.game.scoreText(them!.score!)}'
         : duel.game.title;
     return Positioned(
