@@ -135,16 +135,19 @@ class ProgressSync {
     }
     // Separate, so progress still saves if the leaderboard table is missing.
     final row = Leaderboard.rowFor(userId, Account.instance.name, Account.instance.avatarUrl);
-    try {
-      await _client.from('leaderboard').upsert(row);
-    } on PostgrestException catch (e) {
-      // avatar_url column missing (010_avatars.sql not run yet): save the rest.
-      debugPrint('ProgressSync: could not update leaderboard ($e)');
+    // Newer columns may be missing (010_avatars.sql or 017 not run yet):
+    // then save without them.
+    for (final drop in [<String>[], ['frame', 'streak', 'learned'], ['avatar_url']]) {
+      row.removeWhere((k, _) => drop.contains(k));
       try {
-        await _client.from('leaderboard').upsert(row..remove('avatar_url'));
-      } catch (_) {}
-    } catch (e) {
-      debugPrint('ProgressSync: could not update leaderboard ($e)');
+        await _client.from('leaderboard').upsert(row);
+        return;
+      } on PostgrestException catch (e) {
+        debugPrint('ProgressSync: could not update leaderboard ($e)');
+      } catch (e) {
+        debugPrint('ProgressSync: could not update leaderboard ($e)');
+        return;
+      }
     }
   }
 }

@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/shop_item.dart';
 import '../models/sign_mode.dart';
 import '../services/account.dart';
 import '../services/coop_sprint_game.dart';
 import '../services/duel_service.dart';
 import '../services/duel_watcher.dart';
 import '../services/true_false_game.dart';
+import '../services/user_data.dart';
 import '../widgets/duel_widgets.dart';
 import '../widgets/glow_button.dart';
 import '../widgets/mascot.dart';
@@ -562,7 +564,12 @@ class _DuelTile extends StatelessWidget {
               padding: const EdgeInsets.all(12),
               child: Row(
                 children: [
-                  UserAvatar(name: me?.name ?? 'You', url: Account.instance.avatarUrl, size: 38),
+                  UserAvatar(
+                    name: me?.name ?? 'You',
+                    url: Account.instance.avatarUrl,
+                    frame: UserData.instance.worn(ShopKind.frame)?.id,
+                    size: 38,
+                  ),
                   Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 6),
                     child: Text(

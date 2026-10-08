@@ -3,6 +3,8 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../models/shop_item.dart';
+
 /// Who is drawn. Design sources are in design/mascot/.
 enum MascotCharacter {
   /// The app mascot: a friendly right hand (bimo.svg).
@@ -76,9 +78,13 @@ class Mascot extends StatefulWidget {
     this.size = 120,
     this.controller,
     this.celebrateOnStart = false,
+    this.outfit,
   });
 
   final MascotCharacter character;
+
+  /// Bimo's outfit from the shop: null = what the player wears, '' = none.
+  final String? outfit;
   final MascotMood mood;
 
   /// Height in logical pixels (width is 5/6 of it).
@@ -165,19 +171,24 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
-    return GestureDetector(
-      onTap: () => _play(_wave),
-      child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size(widget.size * 400 / 480, widget.size),
-          painter: _MascotPainter(
-            character: widget.character,
-            mood: widget.mood,
-            dark: dark,
-            bob: _bob,
-            blink: _blink,
-            celebrate: _celebrate,
-            wave: _wave,
+    // Only Bimo dresses up (the player's mascot).
+    return ValueListenableBuilder<String?>(
+      valueListenable: wornOutfit,
+      builder: (context, worn, _) => GestureDetector(
+        onTap: () => _play(_wave),
+        child: RepaintBoundary(
+          child: CustomPaint(
+            size: Size(widget.size * 400 / 480, widget.size),
+            painter: _MascotPainter(
+              character: widget.character,
+              mood: widget.mood,
+              dark: dark,
+              bob: _bob,
+              blink: _blink,
+              celebrate: _celebrate,
+              wave: _wave,
+              outfit: widget.character == MascotCharacter.bimo ? (widget.outfit ?? worn) : null,
+            ),
           ),
         ),
       ),
@@ -242,9 +253,13 @@ class _MascotPainter extends CustomPainter {
     required this.blink,
     required this.celebrate,
     required this.wave,
+    this.outfit,
   }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave]));
 
   final MascotCharacter character;
+
+  /// Shop outfit id (Bimo only), or null/'' for none.
+  final String? outfit;
   final MascotMood mood;
   final bool dark;
   final Animation<double> bob, blink, celebrate, wave;
@@ -312,6 +327,7 @@ class _MascotPainter extends CustomPainter {
     _face(canvas, celebrating: celebrating);
     if ((mood == MascotMood.sad || mood == MascotMood.oops) && !celebrating) _sweat(canvas);
     canvas.restore();
+    _outfit(canvas);
     canvas.restore();
 
     if (celebrating) {
@@ -336,6 +352,168 @@ class _MascotPainter extends CustomPainter {
       case MascotMood.idle || MascotMood.happy || MascotMood.sad || MascotMood.wink || MascotMood.oops:
         break;
     }
+  }
+
+  // ---- Shop outfits (Bimo, in bimo.svg coordinates) -----------------------------
+
+  void _outfit(Canvas canvas) {
+    switch (outfit) {
+      case 'sunglasses':
+        _sunglasses(canvas);
+      case 'bowtie':
+        _bowTie(canvas);
+      case 'partyhat':
+        _partyHat(canvas);
+      case 'headphones':
+        _headphones(canvas);
+      case 'bungaraya':
+        _hibiscus(canvas, const Offset(272, 214), 1);
+      case 'crown':
+        _crown(canvas);
+    }
+  }
+
+  void _sunglasses(Canvas canvas) {
+    final frame = _stroke(_navy, 6);
+    canvas.drawLine(const Offset(144, 268), const Offset(110, 258), frame);
+    canvas.drawLine(const Offset(258, 268), const Offset(292, 258), frame);
+    canvas.drawLine(const Offset(192, 270), const Offset(210, 270), frame);
+    for (final cx in [168.0, 234.0]) {
+      final lens = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(cx, 279), width: 52, height: 38), const Radius.circular(14));
+      canvas.drawRRect(
+        lens,
+        Paint()
+          ..shader = const LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF334155), Color(0xFF0F172A)],
+          ).createShader(lens.outerRect),
+      );
+      canvas.drawRRect(lens, frame);
+      // Shine.
+      canvas.drawLine(Offset(cx - 14, 270), Offset(cx - 4, 266), _stroke(Colors.white.withValues(alpha: 0.6), 4));
+    }
+  }
+
+  void _bowTie(Canvas canvas) {
+    const red = Color(0xFFE11D48);
+    const dark = Color(0xFF9F1239);
+    const c = Offset(201, 370);
+    for (final dir in [-1.0, 1.0]) {
+      final wing = Path()
+        ..moveTo(c.dx, c.dy)
+        ..lineTo(c.dx + dir * 38, c.dy - 20)
+        ..quadraticBezierTo(c.dx + dir * 46, c.dy, c.dx + dir * 38, c.dy + 20)
+        ..close();
+      canvas.drawPath(wing, _fill(red));
+      canvas.drawPath(wing, _stroke(dark, 4));
+      // Polka dots.
+      canvas.drawCircle(Offset(c.dx + dir * 26, c.dy - 4), 3.5, _fill(Colors.white.withValues(alpha: 0.8)));
+      canvas.drawCircle(Offset(c.dx + dir * 32, c.dy + 9), 3, _fill(Colors.white.withValues(alpha: 0.8)));
+    }
+    final knot = RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: 20, height: 24), const Radius.circular(7));
+    canvas.drawRRect(knot, _fill(red));
+    canvas.drawRRect(knot, _stroke(dark, 4));
+  }
+
+  void _partyHat(Canvas canvas) {
+    canvas.save();
+    // On the middle finger, tipped a little.
+    canvas.translate(179, 76);
+    canvas.rotate(-10 * pi / 180);
+    final cone = Path()
+      ..moveTo(-30, 4)
+      ..lineTo(30, 4)
+      ..lineTo(0, -54)
+      ..close();
+    canvas.drawPath(
+      cone,
+      Paint()
+        ..shader = const LinearGradient(
+          colors: [Color(0xFFEC4899), Color(0xFF8B5CF6)],
+        ).createShader(const Rect.fromLTWH(-30, -54, 60, 58)),
+    );
+    canvas.save();
+    canvas.clipPath(cone);
+    for (final y in [-34.0, -12.0]) {
+      canvas.drawLine(Offset(-30, y + 12), Offset(30, y - 8), _stroke(const Color(0xFFFACC15), 7));
+    }
+    canvas.restore();
+    canvas.drawPath(cone, _stroke(const Color(0xFF6D28D9), 4));
+    canvas.drawCircle(const Offset(0, -56), 10, _fill(const Color(0xFFFACC15)));
+    canvas.drawCircle(const Offset(0, -56), 10, _stroke(const Color(0xFFCA8A04), 3));
+    canvas.restore();
+  }
+
+  void _headphones(Canvas canvas) {
+    const band = Color(0xFF334155);
+    canvas.drawArc(
+      Rect.fromCenter(center: const Offset(201, 262), width: 214, height: 420),
+      pi,
+      pi,
+      false,
+      _stroke(band, 14),
+    );
+    for (final x in [94.0, 308.0]) {
+      final cup = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 272), width: 34, height: 68), const Radius.circular(16));
+      canvas.drawRRect(cup, _fill(_blue));
+      canvas.drawRRect(cup, _stroke(band, 5));
+      canvas.drawLine(Offset(x, 252), Offset(x, 292), _stroke(Colors.white.withValues(alpha: 0.45), 5));
+    }
+  }
+
+  /// A red bunga raya (hibiscus), as worn by Bimo and on the avatar frame.
+  void _hibiscus(Canvas canvas, Offset c, double scale) {
+    canvas.save();
+    canvas.translate(c.dx, c.dy);
+    canvas.scale(scale);
+    for (var i = 0; i < 5; i++) {
+      canvas.save();
+      canvas.rotate(i * 2 * pi / 5);
+      final petal = Rect.fromCenter(center: const Offset(0, -17), width: 26, height: 30);
+      canvas.drawOval(petal, _fill(const Color(0xFFEF4444)));
+      canvas.drawOval(petal, _stroke(const Color(0xFFB91C1C), 3));
+      canvas.restore();
+    }
+    canvas.drawCircle(Offset.zero, 6, _fill(const Color(0xFF9F1239)));
+    // The long stamen with pollen.
+    canvas.drawLine(Offset.zero, const Offset(-14, -26), _stroke(const Color(0xFFFDE68A), 4));
+    for (final p in [const Offset(-14, -28), const Offset(-19, -24), const Offset(-10, -31)]) {
+      canvas.drawCircle(p, 3, _fill(const Color(0xFFFACC15)));
+    }
+    canvas.restore();
+  }
+
+  void _crown(Canvas canvas) {
+    canvas.save();
+    canvas.translate(180, 46);
+    canvas.rotate(-6 * pi / 180);
+    final crown = Path()
+      ..moveTo(-38, 22)
+      ..lineTo(-38, -12)
+      ..lineTo(-19, 4)
+      ..lineTo(0, -26)
+      ..lineTo(19, 4)
+      ..lineTo(38, -12)
+      ..lineTo(38, 22)
+      ..close();
+    canvas.drawPath(
+      crown,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFFDE047), Color(0xFFF59E0B)],
+        ).createShader(const Rect.fromLTWH(-38, -26, 76, 48)),
+    );
+    canvas.drawPath(crown, _stroke(const Color(0xFFB45309), 4));
+    canvas.drawCircle(const Offset(0, 10), 6, _fill(const Color(0xFFE11D48)));
+    canvas.drawCircle(const Offset(-22, 12), 4.5, _fill(_blue));
+    canvas.drawCircle(const Offset(22, 12), 4.5, _fill(const Color(0xFF22C55E)));
+    for (final p in [const Offset(-38, -14), const Offset(0, -28), const Offset(38, -14)]) {
+      canvas.drawCircle(p, 5, _fill(const Color(0xFFFEF3C7)));
+    }
+    canvas.restore();
   }
 
   // ---- Hands (Bimo, and Bima mirrored) -------------------------------------------
@@ -919,5 +1097,6 @@ class _MascotPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MascotPainter old) => old.mood != mood || old.dark != dark || old.character != character;
+  bool shouldRepaint(_MascotPainter old) =>
+      old.mood != mood || old.dark != dark || old.character != character || old.outfit != outfit;
 }

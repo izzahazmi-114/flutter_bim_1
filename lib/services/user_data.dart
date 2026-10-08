@@ -4,6 +4,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../models/shop_item.dart';
 import '../models/sign.dart';
 import 'app_settings.dart';
 
@@ -62,6 +63,9 @@ class UserData extends ChangeNotifier {
   late Map<String, int> _xpDays;
   late Map<String, ReviewState> _reviews;
   late Set<String> _goalDays;
+  late Set<String> _owned;
+  late Map<String, String> _equipped;
+  late Set<String> _frozenDays;
 
   Future<void> init(SharedPreferences prefs) async {
     _prefs = prefs;
@@ -85,7 +89,12 @@ class UserData extends ChangeNotifier {
       (k, v) => MapEntry(k, ReviewState.fromJson(v as Map<String, dynamic>)),
     );
     _goalDays = (prefs.getStringList('goalDays') ?? []).toSet();
+    _owned = (prefs.getStringList('owned') ?? []).toSet();
+    _equipped = (jsonDecode(prefs.getString('equipped') ?? '{}') as Map<String, dynamic>).cast<String, String>();
+    _frozenDays = (prefs.getStringList('frozenDays') ?? []).toSet();
     _scheduleUnreviewed();
+    _showWorn();
+    _useFreezes();
   }
 
   // ---- Favorites -----------------------------------------------------------
@@ -733,6 +742,11 @@ class UserData extends ChangeNotifier {
 
   bool isActiveOn(DateTime day) => _activeDays.contains(_dayKey(day));
 
+  /// A missed day a streak freeze covered.
+  bool isFrozenOn(DateTime day) => _frozenDays.contains(_dayKey(day));
+
+  bool _countsForStreak(DateTime day) => isActiveOn(day) || isFrozenOn(day);
+
   bool get activeToday => isActiveOn(_today());
 
   /// Marks today as active (cheap to call often; saves once per day).
@@ -740,6 +754,7 @@ class UserData extends ChangeNotifier {
     final hour = DateTime.now().hour;
     if (hour >= 22 && stat('nightOwl') == 0) _bumpStat('nightOwl');
     if (hour < 7 && stat('earlyBird') == 0) _bumpStat('earlyBird');
+    if (!_activeDays.contains(_dayKey(_today()))) _useFreezes();
     if (_activeDays.add(_dayKey(_today()))) {
       _addXp(xpDailyVisit, save: false);
       _prefs.setStringList('activeDays', _activeDays.toList());
@@ -762,22 +777,22 @@ class UserData extends ChangeNotifier {
     return false;
   }
 
-  /// Consecutive active days up to today. Still counts until the end of
-  /// today if the user was active yesterday but not yet today.
+  /// Consecutive active (or frozen) days up to today. Still counts until the
+  /// end of today if the user was active yesterday but not yet today.
   int get streak {
     var day = _today();
-    if (!isActiveOn(day)) day = day.subtract(const Duration(days: 1));
+    if (!_countsForStreak(day)) day = DateTime(day.year, day.month, day.day - 1);
     var count = 0;
-    while (isActiveOn(day)) {
+    while (_countsForStreak(day)) {
       count++;
       day = DateTime(day.year, day.month, day.day - 1);
     }
     return count;
   }
 
-  /// Longest run of consecutive active days ever.
+  /// Longest run of consecutive active (or frozen) days ever.
   int get bestStreak {
-    final days = _sortedActiveDays;
+    final days = {..._activeDays, ..._frozenDays}.map(DateTime.parse).toList()..sort();
     var best = 0, run = 0;
     DateTime? prev;
     for (final d in days) {
@@ -786,6 +801,84 @@ class UserData extends ChangeNotifier {
       prev = d;
     }
     return best;
+  }
+
+  // ---- Shop ------------------------------------------------------------------
+  // Coins are earned with XP (1 each) and spent in the shop; spending doesn't
+  // lower XP, levels or the leaderboard. Outfits, frames and colours are kept
+  // once bought; one of each kind is worn ([_equipped], by kind name).
+
+  static const maxFreezes = 2;
+
+  int get coins => max(0, totalXp - stat('coinsSpent'));
+
+  bool owns(ShopItem item) => _owned.contains(item.id);
+
+  /// The item of [kind] being worn, if any.
+  ShopItem? worn(ShopKind kind) => ShopItem.byId(_equipped[kind.name]);
+
+  int get freezesLeft => max(0, stat('freezesBought') - stat('freezesUsed'));
+
+  bool canBuy(ShopItem item) =>
+      coins >= item.price && (item.kind == ShopKind.freeze ? freezesLeft < maxFreezes : !owns(item));
+
+  /// Buys [item] (and wears it). Returns false if it can't be bought.
+  bool buy(ShopItem item) {
+    if (!canBuy(item)) return false;
+    _stats['coinsSpent'] = stat('coinsSpent') + item.price;
+    if (item.kind == ShopKind.freeze) {
+      _stats['freezesBought'] = stat('freezesBought') + 1;
+    } else {
+      _owned.add(item.id);
+      _prefs.setStringList('owned', _owned.toList());
+      _equipped[item.kind.name] = item.id;
+      _saveEquipped();
+    }
+    _saveStats();
+    return true;
+  }
+
+  /// Wears [item] (already bought), or takes off whatever of [kind] is worn.
+  void wear(ShopKind kind, ShopItem? item) {
+    if (item != null && !owns(item)) return;
+    if (item == null) {
+      _equipped.remove(kind.name);
+    } else {
+      _equipped[kind.name] = item.id;
+    }
+    _saveEquipped();
+    notifyListeners();
+  }
+
+  void _saveEquipped() {
+    _prefs.setString('equipped', jsonEncode(_equipped));
+    _showWorn();
+  }
+
+  void _showWorn() {
+    wornOutfit.value = _equipped[ShopKind.outfit.name];
+    wornTheme.value = _equipped[ShopKind.theme.name];
+  }
+
+  /// Covers missed days since the streak's last day with streak freezes, if
+  /// there are enough for all of them (today doesn't count: it isn't over).
+  void _useFreezes() {
+    final today = _today();
+    DateTime? last;
+    for (final key in {..._activeDays, ..._frozenDays}) {
+      final d = DateTime.parse(key);
+      if (d.isBefore(today) && (last == null || d.isAfter(last))) last = d;
+    }
+    if (last == null) return;
+    final missed = [
+      for (var d = DateTime(last.year, last.month, last.day + 1); d.isBefore(today); d = DateTime(d.year, d.month, d.day + 1))
+        _dayKey(d),
+    ];
+    if (missed.isEmpty || missed.length > freezesLeft) return;
+    _frozenDays.addAll(missed);
+    _stats['freezesUsed'] = stat('freezesUsed') + missed.length;
+    _prefs.setStringList('frozenDays', _frozenDays.toList());
+    _prefs.setString('stats', jsonEncode(_stats));
   }
 
   // ---- Account sync ----------------------------------------------------------
@@ -802,6 +895,9 @@ class UserData extends ChangeNotifier {
     'xpDays': _xpDays,
     'reviews': _reviews.map((k, v) => MapEntry(k, v.toJson())),
     'goalDays': _goalDays.toList(),
+    'owned': _owned.toList(),
+    'equipped': _equipped,
+    'frozenDays': _frozenDays.toList(),
   };
 
   /// Combines [json] with what is on the phone, keeping the most of both:
@@ -821,6 +917,12 @@ class UserData extends ChangeNotifier {
     keepMax(_stats, ints('stats'));
     keepMax(_xpDays, ints('xpDays'));
     _goalDays.addAll(strings('goalDays'));
+    _owned.addAll(strings('owned'));
+    _frozenDays.addAll(strings('frozenDays'));
+    // What's worn on this phone wins; the account fills in the rest.
+    ((json['equipped'] as Map?) ?? const {}).forEach((k, v) {
+      if (v is String) _equipped.putIfAbsent(k as String, () => v);
+    });
     // Per sign, the most recently answered schedule wins.
     ((json['reviews'] as Map?) ?? const {}).forEach((k, v) {
       final r = ReviewState.fromJson((v as Map).cast<String, dynamic>());
@@ -850,6 +952,9 @@ class UserData extends ChangeNotifier {
     _xpDays.clear();
     _reviews.clear();
     _goalDays.clear();
+    _owned.clear();
+    _equipped.clear();
+    _frozenDays.clear();
     _goalJustReached = false;
     _prefs.remove('puzzleStreak');
     _prefs.remove('countedDuels');
@@ -866,7 +971,11 @@ class UserData extends ChangeNotifier {
       ..setString('stats', jsonEncode(_stats))
       ..setStringList('recognized', _recognized.toList())
       ..setString('xpDays', jsonEncode(_xpDays))
-      ..setStringList('goalDays', _goalDays.toList());
+      ..setStringList('goalDays', _goalDays.toList())
+      ..setStringList('owned', _owned.toList())
+      ..setString('equipped', jsonEncode(_equipped))
+      ..setStringList('frozenDays', _frozenDays.toList());
+    _showWorn();
     _saveReviews();
     notifyListeners();
   }

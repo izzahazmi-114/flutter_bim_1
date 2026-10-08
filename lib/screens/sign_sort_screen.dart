@@ -172,6 +172,7 @@ class _SignSortScreenState extends State<SignSortScreen> with SingleTickerProvid
           title: 'Sign Sort',
           tagline: 'Catch each falling sign and drop it in the right topic!',
           art: SizedBox(
+            width: 240,
             height: 130,
             child: Stack(
               alignment: Alignment.center,

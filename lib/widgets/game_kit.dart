@@ -113,6 +113,9 @@ class GameHero extends StatelessWidget {
   final String tagline;
   final Widget art;
 
+  /// The narrowest the art is laid out; narrower screens scale it down.
+  static const _artWidth = 300.0;
+
   @override
   Widget build(BuildContext context) {
     return Container(
@@ -125,11 +128,20 @@ class GameHero extends StatelessWidget {
       child: Stack(
         children: [
           const GameBubbles(),
-          Padding(
+          // Full width, so the art and title stay centred on wide screens.
+          Container(
+            width: double.infinity,
             padding: const EdgeInsets.fromLTRB(16, 18, 16, 20),
             child: Column(
               children: [
-                art,
+                // Laid out at least [_artWidth] wide (art may size itself to the
+                // width), then scaled down to fit on narrow phones.
+                LayoutBuilder(
+                  builder: (context, box) => FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: SizedBox(width: max(box.maxWidth, _artWidth), child: art),
+                  ),
+                ),
                 const SizedBox(height: 12),
                 Text(
                   title,

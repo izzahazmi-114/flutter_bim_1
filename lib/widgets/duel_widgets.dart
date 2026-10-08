@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../models/shop_item.dart';
 import '../models/sign.dart';
+import '../services/user_data.dart';
 import '../models/sign_mode.dart';
 import 'user_avatar.dart';
 
@@ -137,7 +139,13 @@ class DuelSide extends StatelessWidget {
                   ),
                 ],
               ),
-              child: UserAvatar(name: name, url: avatarUrl, size: 70, empty: empty),
+              child: UserAvatar(
+                name: name,
+                url: avatarUrl,
+                size: 70,
+                empty: empty,
+                frame: isMe ? UserData.instance.worn(ShopKind.frame)?.id : null,
+              ),
             ),
             if (isMe)
               Positioned(

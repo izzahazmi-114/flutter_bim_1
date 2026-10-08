@@ -183,6 +183,8 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Save recognition history'));
+      await _settle(tester);
       await tester.tap(find.text('Save recognition history'));
       await _settle(tester);
       expect(AppSettings.instance.saveHistory, isFalse);

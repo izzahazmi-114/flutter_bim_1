@@ -3,6 +3,9 @@ package com.bimapp.msl
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Matrix
+import android.hardware.display.DisplayManager
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.util.Size
@@ -75,7 +78,23 @@ class HandCameraView(
     @Volatile private var frameHeight = 0
     @Volatile private var frameStartedAt = 0L
 
+    // Tablets can rotate even though the app asks for portrait (Android 16
+    // ignores the lock on large screens). The camera only reads the screen's
+    // rotation when it starts, so keep it up to date: otherwise MediaPipe
+    // gets a sideways picture and no hand is found.
+    private val displayManager = context.getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) {}
+        override fun onDisplayRemoved(displayId: Int) {}
+        override fun onDisplayChanged(displayId: Int) {
+            val rotation = previewView.display?.rotation ?: return
+            preview?.targetRotation = rotation
+            analysis?.targetRotation = rotation
+        }
+    }
+
     init {
+        displayManager.registerDisplayListener(displayListener, Handler(Looper.getMainLooper()))
         analysisExecutor.execute { createLandmarker() }
         val future = ProcessCameraProvider.getInstance(context)
         future.addListener({
@@ -213,6 +232,7 @@ class HandCameraView(
     override fun dispose() {
         if (disposed) return
         disposed = true
+        displayManager.unregisterDisplayListener(displayListener)
         analysis?.clearAnalyzer()
         // Only unbind our own use cases: a new camera view may already be bound.
         cameraProvider?.unbind(*listOfNotNull(preview, analysis).toTypedArray())

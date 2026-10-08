@@ -14,13 +14,16 @@ import '../widgets/game_kit.dart';
 import '../widgets/sign_image.dart';
 import '../widgets/streak_card.dart';
 import 'bimo_says_screen.dart';
+import 'classes_screen.dart';
 import 'duel_screen.dart';
 import 'freeze_frame_screen.dart';
+import 'friends_screen.dart';
 import 'leaderboard_screen.dart';
 import 'lesson_screen.dart';
 import 'memory_match_screen.dart';
 import 'odd_one_out_screen.dart';
 import 'quiz_screen.dart';
+import 'shop_screen.dart';
 import 'sign_defender_screen.dart';
 import 'sign_builder_screen.dart';
 import 'sign_detail_screen.dart';
@@ -61,6 +64,8 @@ class LearnScreen extends StatelessWidget {
                     const SizedBox(height: 12),
                     if (data.learned.isNotEmpty) ...[_ReviewCard(all: all), const SizedBox(height: 12)],
                     const _LeaderboardCard(),
+                    const SizedBox(height: 12),
+                    _CommunityRow(coins: data.coins),
                     const SizedBox(height: 16),
                     if (all.isNotEmpty) _SignOfTheDay(sign: _signOfTheDay(all)),
                     const SizedBox(height: 24),
@@ -789,6 +794,63 @@ class _CategoryTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Shop, Friends and Classes, side by side.
+class _CommunityRow extends StatelessWidget {
+  const _CommunityRow({required this.coins});
+
+  final int coins;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget tile(String emoji, String title, String subtitle, List<Color> colors, Widget Function() open) => Expanded(
+      child: Material(
+        borderRadius: BorderRadius.circular(AppTheme.radius + 6),
+        clipBehavior: Clip.antiAlias,
+        child: Ink(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(colors: colors, begin: Alignment.topLeft, end: Alignment.bottomRight),
+          ),
+          child: InkWell(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => open())),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
+              child: Column(
+                children: [
+                  Text(emoji, style: const TextStyle(fontSize: 26)),
+                  const SizedBox(height: 4),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      title,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w900, fontSize: 15),
+                    ),
+                  ),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      subtitle,
+                      style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return Row(
+      children: [
+        tile('🛍️', 'Shop', '🪙 $coins', const [Color(0xFFFACC15), Color(0xFFF97316)], () => const ShopScreen()),
+        const SizedBox(width: 10),
+        tile('👥', 'Friends', 'Add & challenge', const [Color(0xFF0EA5E9), Color(0xFF8B5CF6)], () => const FriendsScreen()),
+        const SizedBox(width: 10),
+        tile('🏫', 'Classes', 'Learn together', const [Color(0xFF16A34A), Color(0xFF0D9488)], () => const ClassesScreen()),
+      ],
     );
   }
 }

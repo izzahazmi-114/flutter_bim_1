@@ -358,6 +358,7 @@ class _PodiumSpot extends StatelessWidget {
                   child: UserAvatar(
                     name: place?.entry.name ?? '',
                     url: place?.entry.avatarUrl,
+                    frame: place?.entry.frame,
                     size: avatar - 6,
                     empty: place == null,
                   ),
@@ -506,7 +507,7 @@ class _Row extends StatelessWidget {
                 ? Text(medal, style: const TextStyle(fontSize: 22))
                 : Text('$rank', style: theme.textTheme.titleMedium?.copyWith(color: scheme.onSurfaceVariant)),
           ),
-          UserAvatar(name: entry.name, url: entry.avatarUrl, size: 36),
+          UserAvatar(name: entry.name, url: entry.avatarUrl, frame: entry.frame, size: 36),
           const SizedBox(width: 12),
           Expanded(
             child: Text(

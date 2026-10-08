@@ -138,8 +138,9 @@ class _PermissionMessage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Scrolls when the camera area is short (e.g. a phone on its side).
     return Center(
-      child: Padding(
+      child: SingleChildScrollView(
         padding: const EdgeInsets.all(24),
         child: Column(
           mainAxisSize: MainAxisSize.min,

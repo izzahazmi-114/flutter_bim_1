@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:shadcn_ui/shadcn_ui.dart';
 
 /// "Friendly Communication" palette.
 class BimColors {
@@ -71,9 +72,25 @@ class AppTheme {
   static const radius = 10.0;
   static const _font = 'packages/shadcn_ui/Geist';
 
-  static ThemeData light() => _build(
+  /// The shadcn colour scheme for an app colour bought in the shop (see
+  /// ShopItem), or the default Zinc.
+  static ShadColorScheme shadScheme(String? colour, Brightness brightness) {
+    final light = brightness == Brightness.light;
+    return switch (colour) {
+      'blue' => light ? const ShadBlueColorScheme.light() : const ShadBlueColorScheme.dark(),
+      'rose' => light ? const ShadRoseColorScheme.light() : const ShadRoseColorScheme.dark(),
+      'green' => light ? const ShadGreenColorScheme.light() : const ShadGreenColorScheme.dark(),
+      'orange' => light ? const ShadOrangeColorScheme.light() : const ShadOrangeColorScheme.dark(),
+      'violet' => light ? const ShadVioletColorScheme.light() : const ShadVioletColorScheme.dark(),
+      _ => light ? const ShadZincColorScheme.light() : const ShadZincColorScheme.dark(),
+    };
+  }
+
+  /// [colour]: an app colour from the shop, for buttons, switches and other
+  /// highlights (null = the default black/white).
+  static ThemeData light([String? colour]) => _build(
         Brightness.light,
-        const ColorScheme.light(
+        _accent(colour, Brightness.light, const ColorScheme.light(
           primary: Color(0xFF18181B), // zinc-900
           onPrimary: Color(0xFFFAFAFA),
           primaryContainer: Color(0xFFF4F4F5),
@@ -95,14 +112,14 @@ class AppTheme {
           surfaceContainerHighest: Color(0xFFF4F4F5), // muted
           outline: Color(0xFFE4E4E7), // border
           outlineVariant: Color(0xFFE4E4E7),
-        ),
+        )),
         background: Colors.white,
         features: FeatureColors.light,
       );
 
-  static ThemeData dark() => _build(
+  static ThemeData dark([String? colour]) => _build(
         Brightness.dark,
-        const ColorScheme.dark(
+        _accent(colour, Brightness.dark, const ColorScheme.dark(
           primary: Color(0xFFFAFAFA),
           onPrimary: Color(0xFF18181B),
           primaryContainer: Color(0xFF27272A),
@@ -124,10 +141,16 @@ class AppTheme {
           surfaceContainerHighest: Color(0xFF27272A),
           outline: Color(0xFF27272A),
           outlineVariant: Color(0xFF27272A),
-        ),
+        )),
         background: const Color(0xFF09090B),
         features: FeatureColors.dark,
       );
+
+  static ColorScheme _accent(String? colour, Brightness brightness, ColorScheme scheme) {
+    if (colour == null) return scheme;
+    final shad = shadScheme(colour, brightness);
+    return scheme.copyWith(primary: shad.primary, onPrimary: shad.primaryForeground);
+  }
 
   static ThemeData _build(
     Brightness brightness,

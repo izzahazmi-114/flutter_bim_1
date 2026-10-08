@@ -960,9 +960,15 @@ class _OutlineGradientButton extends StatelessWidget {
               children: [
                 Icon(icon, color: _pink),
                 const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: const TextStyle(color: _pink, fontSize: 16, fontWeight: FontWeight.w800),
+                // Shrinks with large text sizes rather than overflowing.
+                Flexible(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      label,
+                      style: const TextStyle(color: _pink, fontSize: 16, fontWeight: FontWeight.w800),
+                    ),
+                  ),
                 ),
               ],
             ),

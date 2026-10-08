@@ -633,9 +633,15 @@ class _PractiseButton extends StatelessWidget {
                 children: [
                   Icon(learned ? Icons.replay_rounded : Icons.back_hand_rounded, color: Colors.white),
                   const SizedBox(width: 8),
-                  Text(
-                    learned ? 'Practise again' : 'Practise',
-                    style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                  // Shrinks with large text sizes rather than overflowing.
+                  Flexible(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        learned ? 'Practise again' : 'Practise',
+                        style: const TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
                 ],
               ),

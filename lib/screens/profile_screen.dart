@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../models/shop_item.dart';
 import '../models/sign.dart';
 import '../services/account.dart';
 import '../services/achievements.dart';
@@ -15,10 +16,13 @@ import '../widgets/brand.dart';
 import '../widgets/streak_card.dart';
 import '../widgets/user_avatar.dart';
 import 'achievements_screen.dart';
+import 'classes_screen.dart';
 import 'admin/admin_screen.dart';
 import 'favorites_screen.dart';
+import 'friends_screen.dart';
 import 'history_screen.dart';
 import 'login_screen.dart';
+import 'shop_screen.dart';
 
 /// Profile (guest or logged-in learner) and settings.
 class ProfileScreen extends StatelessWidget {
@@ -57,6 +61,27 @@ class ProfileScreen extends StatelessWidget {
             ),
             const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _BadgesCard()),
             const SizedBox(height: 8),
+            ListTile(
+              leading: const Text('🛍️', style: TextStyle(fontSize: 22)),
+              title: const Text('Bimo\'s Shop'),
+              subtitle: Text('🪙 ${data.coins} coins · outfits, frames, colours'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopScreen())),
+            ),
+            ListTile(
+              leading: const Text('👥', style: TextStyle(fontSize: 22)),
+              title: const Text('Friends'),
+              subtitle: const Text('Add friends, see their streaks, challenge them'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const FriendsScreen())),
+            ),
+            ListTile(
+              leading: const Text('🏫', style: TextStyle(fontSize: 22)),
+              title: const Text('Classes'),
+              subtitle: const Text('Join your class, or create one as a teacher'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ClassesScreen())),
+            ),
             if (Account.instance.signedIn) ...[
               ListTile(
                 leading: const Icon(Icons.badge_outlined),
@@ -567,7 +592,12 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
           children: [
             ListenableBuilder(
               listenable: account,
-              builder: (context, _) => UserAvatar(name: account.name, url: account.avatarUrl, size: 64),
+              builder: (context, _) => UserAvatar(
+                name: account.name,
+                url: account.avatarUrl,
+                frame: UserData.instance.worn(ShopKind.frame)?.id,
+                size: 64,
+              ),
             ),
             if (_busy)
               const Positioned.fill(

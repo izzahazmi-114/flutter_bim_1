@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'classes.dart';
 import 'duel_service.dart';
 import 'progress_sync.dart';
 
@@ -99,6 +100,11 @@ class Account extends ChangeNotifier {
       await DuelService.updateMyProfile();
     } catch (e) {
       debugPrint('Account: could not update duel names ($e)');
+    }
+    try {
+      await Classes.updateMyName();
+    } catch (e) {
+      debugPrint('Account: could not update class names ($e)');
     }
   }
 

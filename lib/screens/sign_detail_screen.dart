@@ -356,9 +356,15 @@ class _Actions extends StatelessWidget {
                           children: [
                             Icon(Icons.back_hand_rounded, color: Colors.white),
                             SizedBox(width: 10),
-                            Text(
-                              'Practise with camera',
-                              style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                            // Shrinks with large text sizes rather than overflowing.
+                            Flexible(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  'Practise with camera',
+                                  style: TextStyle(color: Colors.white, fontSize: 16, fontWeight: FontWeight.w700),
+                                ),
+                              ),
                             ),
                           ],
                         ),

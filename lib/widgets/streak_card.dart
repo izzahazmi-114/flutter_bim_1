@@ -78,6 +78,7 @@ class StreakCard extends StatelessWidget {
                 _Day(
                   letter: _days[d.weekday - 1],
                   active: data.isActiveOn(d),
+                  frozen: data.isFrozenOn(d),
                   today: d.day == today.day && d.month == today.month,
                 ),
             ],
@@ -173,11 +174,16 @@ Future<void> showDailyGoalPicker(BuildContext context) async {
 }
 
 class _Day extends StatelessWidget {
-  const _Day({required this.letter, required this.active, required this.today});
+  const _Day({required this.letter, required this.active, required this.today, this.frozen = false});
 
   final String letter;
   final bool active;
   final bool today;
+
+  /// Missed, but a streak freeze covered it.
+  final bool frozen;
+
+  static const _ice = Color(0xFF38BDF8);
 
   @override
   Widget build(BuildContext context) {
@@ -191,10 +197,18 @@ class _Day extends StatelessWidget {
           alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: active ? flame : scheme.surfaceContainerHighest,
+            color: active
+                ? flame
+                : frozen
+                ? _ice
+                : scheme.surfaceContainerHighest,
             border: today ? Border.all(color: flame, width: 2) : null,
           ),
-          child: active ? const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 20) : null,
+          child: active
+              ? const Icon(Icons.local_fire_department_rounded, color: Colors.white, size: 20)
+              : frozen
+              ? const Icon(Icons.ac_unit_rounded, color: Colors.white, size: 18)
+              : null,
         ),
         const SizedBox(height: 4),
         Text(

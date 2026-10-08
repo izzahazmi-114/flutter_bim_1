@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
+import 'models/shop_item.dart';
 import 'screens/dictionary_screen.dart';
 import 'screens/duel_result_screen.dart';
 import 'screens/learn_screen.dart';
@@ -22,8 +23,10 @@ import 'services/sfx.dart';
 import 'services/app_settings.dart';
 import 'services/user_data.dart';
 import 'theme/app_theme.dart';
+import 'widgets/app_frame.dart';
 import 'widgets/duel_toast.dart';
 import 'widgets/mascot.dart';
+import 'widgets/tap_sounds.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -50,25 +53,26 @@ class BimApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      listenable: AppSettings.instance,
+      // The app colour bought in the shop, if any.
+      listenable: Listenable.merge([AppSettings.instance, wornTheme]),
       // shadcn_ui on top of Material: screens can mix Shad* and Material widgets.
       builder: (context, _) => ShadApp.custom(
         themeMode: AppSettings.instance.themeMode,
         theme: ShadThemeData(
           brightness: Brightness.light,
-          colorScheme: const ShadZincColorScheme.light(),
+          colorScheme: AppTheme.shadScheme(wornTheme.value, Brightness.light),
         ),
         darkTheme: ShadThemeData(
           brightness: Brightness.dark,
-          colorScheme: const ShadZincColorScheme.dark(),
+          colorScheme: AppTheme.shadScheme(wornTheme.value, Brightness.dark),
         ),
         appBuilder: (context) => MaterialApp(
           title: 'BIM Sign',
           debugShowCheckedModeBanner: false,
           themeMode: AppSettings.instance.themeMode,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          builder: (context, child) => ShadAppBuilder(child: child!),
+          theme: AppTheme.light(wornTheme.value),
+          darkTheme: AppTheme.dark(wornTheme.value),
+          builder: (context, child) => TapSounds(child: AppFrame(child: ShadAppBuilder(child: child!))),
           home: const SplashScreen(next: HomeShell()),
         ),
       ),
