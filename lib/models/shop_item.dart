@@ -1,12 +1,20 @@
 import 'package:flutter/foundation.dart';
 
-/// What a shop item is for. Outfits, frames and colours are kept once bought
-/// and one of each can be worn; streak freezes are used up.
+import 'bimo_sticker.dart';
+import 'bimo_effect.dart';
+
+/// What a shop item is for. Collectibles are kept once bought; streak freezes
+/// are used up.
 enum ShopKind {
   outfit('Bimo outfits', '🎩'),
+  effect('Floating effects', '✨'),
   frame('Avatar frames', '🖼️'),
-  theme('App colours', '🎨'),
   dance('Dances', '💃'),
+  pet('Pet companions', '🐾'),
+  expression('Expressions', '😊'),
+  song('Songs', '🎵'),
+  bubble('Speech bubbles', '💬'),
+  sticker('Bimo stickers', '🃏'),
   freeze('Boosts', '❄️');
 
   const ShopKind(this.title, this.emoji);
@@ -23,7 +31,6 @@ enum OutfitSlot {
   palm('Palm Accessories', '🎀'),
   wrist('Wrist Accessories', '⌚'),
   shoes('Shoes', '👟'),
-  effect('Effects', '✨'),
   costume('Full Costumes', '🦸');
 
   const OutfitSlot(this.title, this.emoji);
@@ -59,7 +66,7 @@ class ShopItem {
     'Covers a day you miss, so your streak keeps going',
   );
 
-  static const all = [
+  static final all = List<ShopItem>.unmodifiable([
     // Bimo outfits (drawn in Mascot), by slot.
     ShopItem('cap', ShopKind.outfit, 'Cap', '🧢', 190, 'Sporty and cool', slot: OutfitSlot.head),
     ShopItem('beanie', ShopKind.outfit, 'Beanie', '🧶', 160, 'A warm knitted hat', slot: OutfitSlot.head),
@@ -170,20 +177,13 @@ class ShopItem {
       'Silver boots with bright cosmic soles',
       slot: OutfitSlot.shoes,
     ),
-    ShopItem('glow', ShopKind.outfit, 'Golden glow', '🌟', 250, 'A warm shine all around', slot: OutfitSlot.effect),
-    ShopItem('bubbles', ShopKind.outfit, 'Bubbles', '🫧', 280, 'Bubbles floating up', slot: OutfitSlot.effect),
-    ShopItem('sparkles', ShopKind.outfit, 'Sparkles', '✨', 300, 'Twinkling all around', slot: OutfitSlot.effect),
-    ShopItem('stars', ShopKind.outfit, 'Orbiting stars', '💫', 400, 'Stars circling overhead', slot: OutfitSlot.effect),
-    ShopItem(
-      'fireflies',
-      ShopKind.outfit,
-      'Firefly friends',
-      '✨',
-      360,
-      'Little glowing friends drift around Bimo',
-      slot: OutfitSlot.effect,
-    ),
-    ShopItem('chefhat', ShopKind.outfit, 'Chef', '👨‍🍳', 400, 'Chef hat and neckerchief', slot: OutfitSlot.costume),
+    ShopItem('rainy', ShopKind.outfit, 'Rainy day', '🌧️', 380, 'Yellow raincoat and boots', slot: OutfitSlot.costume),
+    ShopItem('chefhat', ShopKind.outfit, 'Chef', '👨‍🍳', 400, 'Apron and chef hat', slot: OutfitSlot.costume),
+    ShopItem('doctor', ShopKind.outfit, 'Doctor', '🩺', 420, 'White coat and stethoscope', slot: OutfitSlot.costume),
+    ShopItem('festival', ShopKind.outfit, 'Festival', '🎉', 390, 'Festive colours and accessories', slot: OutfitSlot.costume),
+    ShopItem('beach', ShopKind.outfit, 'Beach day', '🏖️', 360, 'Sun hat and sunglasses', slot: OutfitSlot.costume),
+    ShopItem('pajamas', ShopKind.outfit, 'Pajamas', '🌙', 350, 'Cosy sleepwear and slippers', slot: OutfitSlot.costume),
+    ShopItem('gardener', ShopKind.outfit, 'Gardener', '🪴', 420, 'Overalls, gloves and a watering can', slot: OutfitSlot.costume),
     ShopItem(
       'sherlock',
       ShopKind.outfit,
@@ -193,7 +193,7 @@ class ShopItem {
       'Deerstalker and magnifying glass',
       slot: OutfitSlot.costume,
     ),
-    ShopItem('astronaut', ShopKind.outfit, 'Astronaut', '👨‍🚀', 480, 'Signing in space', slot: OutfitSlot.costume),
+    ShopItem('astronaut', ShopKind.outfit, 'Astronaut', '👨‍🚀', 480, 'Spacesuit and helmet', slot: OutfitSlot.costume),
     ShopItem(
       'cape',
       ShopKind.outfit,
@@ -238,30 +238,132 @@ class ShopItem {
     ShopItem('arcade', ShopKind.frame, 'Arcade hero', '👾', 360, 'Pixel blocks and a tiny arcade alien'),
     ShopItem('orbit', ShopKind.frame, 'Cosmic orbit', '🪐', 460, 'Tiny stars and a ringed planet'),
     ShopItem('dragonscale', ShopKind.frame, 'Dragon treasure', '🐲', 580, 'Emerald scales with a golden gem'),
-    // App colours (buttons, switches and highlights).
-    ShopItem('blue', ShopKind.theme, 'Ocean', '🌊', 200, 'Blue buttons and highlights'),
-    ShopItem('rose', ShopKind.theme, 'Rose', '🌹', 200, 'Rose pink buttons and highlights'),
-    ShopItem('green', ShopKind.theme, 'Forest', '🌳', 200, 'Green buttons and highlights'),
-    ShopItem('orange', ShopKind.theme, 'Sunset', '🌅', 200, 'Orange buttons and highlights'),
-    ShopItem('violet', ShopKind.theme, 'Grape', '🍇', 200, 'Purple buttons and highlights'),
-    // Dances: Bimo does the one in use when tapped.
+    for (final effect in BimoEffect.all)
+      ShopItem(effect.id, ShopKind.effect, effect.name, effect.emoji, effect.price, effect.description),
+    // Dances: Bimo continuously performs the equipped choreography.
     ShopItem('hop', ShopKind.dance, 'Happy hop', '🐰', 120, 'Bouncing for joy'),
     ShopItem('shimmy', ShopKind.dance, 'Shimmy', '🕺', 160, 'A quick wiggle'),
     ShopItem('robot', ShopKind.dance, 'Robot', '🤖', 200, 'Beep boop, step by step'),
     ShopItem('joget', ShopKind.dance, 'Joget', '🇲🇾', 250, 'A gentle Malay dance sway'),
     ShopItem('moonwalk', ShopKind.dance, 'Moonwalk', '🌙', 320, 'Smooth slide backwards'),
     ShopItem('twirl', ShopKind.dance, 'Twirl', '🌀', 400, 'A full spin on the spot'),
+    ShopItem('disco', ShopKind.dance, 'Disco point', '🪩', 280, 'Point to the beat'),
+    ShopItem('stomp', ShopKind.dance, 'Stomp', '🥁', 260, 'Big alternating steps'),
+    ShopItem('jumpingjack', ShopKind.dance, 'Jumping jack', '⭐', 340, 'Jump and spread wide'),
+    ShopItem('heeltoe', ShopKind.dance, 'Heel-Toe Hustle', '👟', 450, 'Rare · Cross-step footwork with swivelling heels'),
+    ShopItem('kickswitch', ShopKind.dance, 'Kick Switch', '🔥', 500, 'Rare · Low crouches and sharp alternating high kicks'),
+    ShopItem('liquidwave', ShopKind.dance, 'Liquid Wave', '🌊', 700, 'Epic · A flowing wave from fingertips through the body'),
+    ShopItem('gravitylean', ShopKind.dance, 'Gravity Lean', '🕴️', 850, 'Epic · Lean impossibly far, freeze, then snap upright'),
+    ShopItem('cosmicfloat', ShopKind.dance, 'Cosmic Float', '🛸', 1200, 'Legendary · Lift off, float with tucked feet, then land softly'),
+    // One companion follows Bimo at a time.
+    ShopItem('pet_cat', ShopKind.pet, 'Cat', '🐱', 300, 'A curious cat that pads beside Bimo'),
+    ShopItem('pet_bird', ShopKind.pet, 'Bird', '🐦', 300, 'A little bird that flutters beside Bimo'),
+    ShopItem('pet_robot', ShopKind.pet, 'Robot', '🤖', 360, 'A tiny robot that rolls along with Bimo'),
+    ShopItem('pet_bunny', ShopKind.pet, 'Bunny Boo', '🐰', 320, 'A floppy-eared rabbit that hops beside Bimo'),
+    ShopItem('pet_panda', ShopKind.pet, 'Panda Puff', '🐼', 360, 'A chubby panda that rolls around'),
+    ShopItem('pet_fox', ShopKind.pet, 'Foxy', '🦊', 380, 'A little fox that chases its own tail'),
+    ShopItem('pet_penguin', ShopKind.pet, 'Waddle', '🐧', 340, 'A baby penguin that slides on its belly'),
+    ShopItem('pet_frog', ShopKind.pet, 'Froggy', '🐸', 320, 'A green frog that jumps and catches flies'),
+    ShopItem('pet_duck', ShopKind.pet, 'Ducky', '🦆', 300, 'A yellow duckling that waddles behind Bimo'),
+    // Fantasy and magical companions.
+    ShopItem('pet_dragon', ShopKind.pet, 'Mini Dragon', '🐉', 520, 'A baby dragon that breathes tiny colourful flames'),
+    ShopItem('pet_ghost', ShopKind.pet, 'Boo Ghost', '👻', 420, 'A friendly ghost that floats and plays peekaboo'),
+    ShopItem('pet_unicorn', ShopKind.pet, 'Tiny Unicorn', '🦄', 540, 'A miniature unicorn that leaves rainbow sparkles'),
+    ShopItem('pet_cloud', ShopKind.pet, 'Cloudy', '☁️', 390, 'A smiling cloud that changes expressions'),
+    ShopItem('pet_flame', ShopKind.pet, 'Flamey', '🔥', 440, 'A tiny living flame that dances beside Bimo'),
+    ShopItem('pet_star', ShopKind.pet, 'Starry', '⭐', 480, 'A floating star that spins when a lesson is finished'),
+    ShopItem('pet_moon', ShopKind.pet, 'Luna', '🌙', 460, 'A sleepy crescent moon that glows softly'),
+    ShopItem('pet_mushroom', ShopKind.pet, 'Mushie', '🍄', 390, 'A walking mushroom with a tiny smiling face'),
+    // Funny and weird companions.
+    ShopItem('pet_blob', ShopKind.pet, 'Blobbo', '🟢', 360, 'A jelly slime that changes shape when jumping'),
+    ShopItem('pet_potato', ShopKind.pet, 'Potato Buddy', '🥔', 340, 'A potato with tiny legs that trips over itself'),
+    ShopItem('pet_toast', ShopKind.pet, 'Toastie', '🍞', 360, 'A walking slice of toast that pops up when excited'),
+    ShopItem('pet_boba', ShopKind.pet, 'Boba Buddy', '🧋', 390, 'A bubble tea cup with bouncing tapioca pearls'),
+    ShopItem('pet_fish', ShopKind.pet, 'Flying Fish', '🐟', 390, 'A fish that swims through the air'),
+    ShopItem('pet_cheese', ShopKind.pet, 'Cheesy', '🧀', 340, 'A walking cheese cube that wiggles when happy'),
+    ShopItem('pet_egg', ShopKind.pet, 'Eggy', '🥚', 360, 'A little egg that cracks open when surprised'),
+    // Rare faces change Bimo's calm and happy look without hiding feedback moods.
+    ShopItem('expr_galaxy', ShopKind.expression, 'Galaxy Gaze', '🌟', 650, 'Rare star pupils and shimmering cheeks'),
+    ShopItem('expr_crazy', ShopKind.expression, 'Crazy Face', '🤪', 220, 'Uneven eyes and a tongue out'),
+    ShopItem('expr_cheeky', ShopKind.expression, 'Cheeky Face', '😜', 220, 'A wink with a tongue out'),
+    ShopItem('expr_dizzy', ShopKind.expression, 'Dizzy Face', '🥴', 240, 'Uneven eyes and a crooked smile'),
+    ShopItem('expr_xeyes', ShopKind.expression, 'X-X Eyes', '😵', 250, 'X-shaped eyes and an open mouth'),
+    ShopItem('expr_nerd', ShopKind.expression, 'Nerd Face', '🤓', 260, 'Buck teeth and raised eyebrows'),
+    ShopItem('expr_puppy', ShopKind.expression, 'Puppy Face', '🥺', 280, 'Huge watery eyes and a tiny mouth'),
+    ShopItem('expr_sus', ShopKind.expression, 'Sus Face', '😏', 240, 'Raised eyebrow and suspicious side-eye'),
+    ShopItem('expr_deadpan', ShopKind.expression, 'Deadpan Face', '😑', 180, 'A perfectly blank stare'),
+    ShopItem('expr_drool', ShopKind.expression, 'Drooling Face', '🤤', 240, 'Sleepy eyes and a little drool'),
+    ShopItem('expr_drama', ShopKind.expression, 'Drama Queen', '😭', 320, 'Big cartoon tears'),
+    ShopItem('expr_evil', ShopKind.expression, 'Evil Giggle', '😈', 300, 'Narrowed eyes and a mischievous grin'),
+    ShopItem('expr_melting', ShopKind.expression, 'Melting Face', '🫠', 320, 'Eyes and mouth sliding down'),
+    ShopItem('expr_awkward', ShopKind.expression, 'Awkward Smile', '😬', 230, 'A wide grin full of nervous teeth'),
+    ShopItem('expr_eyeroll', ShopKind.expression, 'Eye Roll', '🙄', 220, 'Eyes looking dramatically upward'),
+    ShopItem('expr_fish', ShopKind.expression, 'Fish Face', '😗', 220, 'Puffed cheeks and puckered lips'),
+    ShopItem('expr_bleh', ShopKind.expression, 'Bleh Face', '😝', 230, 'Squinted eyes and a big tongue'),
+    ShopItem('expr_shocked', ShopKind.expression, 'Shocked Face', '🫨', 300, 'Wobbly eyes and a huge open mouth'),
+    ShopItem('expr_disguise', ShopKind.expression, 'Disguise Face', '🥸', 340, 'Fake moustache, big nose and bold eyebrows'),
+    // Background music; the original Bimo theme stays free.
+    ShopItem('song_sunny', ShopKind.song, 'Sunny Steps', '☀️', 260, 'A bright, bouncy tune for learning'),
+    ShopItem('song_calm', ShopKind.song, 'Moonlight Calm', '🌙', 280, 'A gentle tune for quiet practice'),
+    ShopItem('song_arcade', ShopKind.song, 'Arcade Bounce', '🕹️', 320, 'A playful electronic beat'),
+    // Bubble packs change both the frame and Bimo's catchphrases.
+    ShopItem('bubble_comic', ShopKind.bubble, 'Comic Bubble', '💥', 260, 'BOOM! POW! BAM! WOW!'),
+    ShopItem('bubble_pixel', ShopKind.bubble, 'Pixel Bubble', '👾', 280, 'GG! LEVEL UP! XP+! 404!'),
+    ShopItem('bubble_cloud', ShopKind.bubble, 'Cloud Bubble', '☁️', 240, 'Hehe! Yay! Oops! Hihi!'),
+    ShopItem('bubble_neon', ShopKind.bubble, 'Neon Bubble', '✨', 320, 'ZAP! GLOW! HYPE! LIT!'),
+    ShopItem('bubble_funny', ShopKind.bubble, 'Funny Bubble', '🤪', 280, 'BRUH! LOL! SUS! OOF!'),
+    ShopItem('bubble_victory', ShopKind.bubble, 'Victory Bubble', '🏆', 360, 'EZ! WIN! NICE! PRO!'),
+    for (final sticker in BimoSticker.all)
+      ShopItem(sticker.id, ShopKind.sticker, sticker.name, sticker.emoji, sticker.rarity.price, sticker.description),
     streakFreeze,
-  ];
+  ]);
+
+  static const bubbleWords = <String, List<String>>{
+    'bubble_comic': ['BOOM!', 'POW!', 'BAM!', 'WOW!'],
+    'bubble_pixel': ['GG!', 'LEVEL UP!', 'XP+!', '404!'],
+    'bubble_cloud': ['HEHE!', 'YAY!', 'OOPS!', 'HIHI!'],
+    'bubble_neon': ['ZAP!', 'GLOW!', 'HYPE!', 'LIT!'],
+    'bubble_funny': ['BRUH!', 'LOL!', 'SUS!', 'OOF!'],
+    'bubble_victory': ['EZ!', 'WIN!', 'NICE!', 'PRO!'],
+  };
+
+  static const petGroups = <String, List<String>>{
+    'Animal friends': [
+      'pet_cat', 'pet_bird', 'pet_robot', 'pet_bunny', 'pet_panda', 'pet_fox',
+      'pet_penguin', 'pet_frog', 'pet_duck',
+    ],
+    'Fantasy & magical pets': [
+      'pet_dragon', 'pet_ghost', 'pet_unicorn', 'pet_cloud', 'pet_flame',
+      'pet_star', 'pet_moon', 'pet_mushroom',
+    ],
+    'Funny & weird pets': [
+      'pet_blob', 'pet_potato', 'pet_toast', 'pet_boba', 'pet_fish',
+      'pet_cheese', 'pet_egg',
+    ],
+  };
 
   static ShopItem? byId(String? id) => all.where((i) => i.id == id).firstOrNull;
 }
 
 /// What the player wears right now, for widgets drawn all over the app
-/// (Bimo's outfits, the app colour). Kept up to date by UserData. The
-/// outfits are only those showing (a costume hides some slots).
+/// (Bimo's outfits and selected floating effect). Kept up to date by
+/// UserData; costumes hide some outfit slots but not the effect.
 final wornOutfits = ValueNotifier<List<String>>(const []);
-final wornTheme = ValueNotifier<String?>(null);
 
-/// The dance Bimo does when tapped (null = the original wave).
+/// Bimo's equipped dance (null = idle, with a wave when tapped).
 final wornDance = ValueNotifier<String?>(null);
+
+/// The companion currently following Bimo (null = no pet).
+final wornPet = ValueNotifier<String?>(null);
+
+/// A lesson finish gives Starry its one-shot spin on visible Bimo mascots.
+final lessonCompletedPulse = ValueNotifier<int>(0);
+
+/// Bimo's chosen expression in calm moments (null = original face).
+final wornExpression = ValueNotifier<String?>(null);
+
+/// The selected background song (null = Bimo's original theme).
+final wornSong = ValueNotifier<String?>(null);
+
+/// Bimo's selected speech bubble pack (null = no bubble).
+final wornBubble = ValueNotifier<String?>(null);

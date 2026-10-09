@@ -64,7 +64,7 @@ void main() {
       for (final id in ids) {
         expect(data.buy(_item(id)), isTrue, reason: id);
       }
-      expect(wornOutfits.value, ['moonboots', 'fireflies', 'dragon']);
+      expect(wornOutfits.value, ['moonboots', 'dragon', 'fireflies']);
       data.takeOff(OutfitSlot.costume);
       expect(wornOutfits.value, ['dragonhorns', 'starglasses', 'satchel', 'cometcuff', 'moonboots', 'fireflies']);
       await data.init(await SharedPreferences.getInstance());
@@ -105,7 +105,7 @@ void main() {
       expect(data.wornIn(OutfitSlot.head)?.id, 'cap', reason: 'one hat at a time');
       // A costume hides head and palm items but keeps shoes and effects...
       data.buy(_item('cape'));
-      expect(wornOutfits.value, ['sneakers', 'sparkles', 'cape']);
+      expect(wornOutfits.value, ['sneakers', 'cape', 'sparkles']);
       // ...which come back when it's taken off.
       data.takeOff(OutfitSlot.costume);
       expect(wornOutfits.value, ['cap', 'bowtie', 'sneakers', 'sparkles']);
@@ -113,13 +113,11 @@ void main() {
       data.wear(ShopKind.outfit, _item('cape'));
       data.wear(ShopKind.outfit, _item('crown'));
       expect(data.wornIn(OutfitSlot.costume), isNull);
-      // Original Bimo: everything off.
+      // Taking off outfits leaves the separately selected effect in place.
       data.wear(ShopKind.outfit, null);
-      expect(wornOutfits.value, isEmpty);
+      expect(wornOutfits.value, ['sparkles']);
       data.wear(ShopKind.outfit, _item('partyhat'));
       expect(data.wornIn(OutfitSlot.head), isNull, reason: 'not owned');
-      data.buy(_item('rose'));
-      expect(wornTheme.value, 'rose');
       expect(Leaderboard.rowFor('u', 'Me', null)['frame'], isNull);
       data.buy(_item('gold'));
       expect(Leaderboard.rowFor('u', 'Me', null), containsPair('frame', 'gold'));

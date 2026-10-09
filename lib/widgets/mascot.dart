@@ -5,9 +5,15 @@ import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import '../models/shop_item.dart';
+import '../models/bimo_effect.dart';
 
 part 'mascot_dance.dart';
 part 'mascot_outfits.dart';
+part 'mascot_pets.dart';
+part 'mascot_pets_whimsical.dart';
+part 'mascot_expressions.dart';
+part 'mascot_bubbles.dart';
+part 'mascot_effects.dart';
 
 /// Who is drawn. Design sources are in design/mascot/.
 enum MascotCharacter {
@@ -59,10 +65,13 @@ class MascotController {
   _MascotState? _state;
 
   /// Jumps twice, waves and sparkles.
-  void celebrate() => _state?._play(_state!._celebrate);
+  void celebrate() => _state?._celebrateWithBubble();
 
   /// Waves the thumb (Kancil wiggles his ears).
-  void wave() => _state?._play(_state!._wave);
+  void wave() => _state?._waveWithBubble();
+
+  /// Show one catchphrase from Bimo's selected speech bubble pack.
+  void say() => _state?._showBubble();
 
   /// Bimo's dance from the shop (or a wave without one).
   void dance() => _state?._tapped();
@@ -88,7 +97,10 @@ class Mascot extends StatefulWidget {
     this.outfit,
     this.outfits,
     this.dance,
-    this.danceLoop = false,
+    this.danceLoop = true,
+    this.pet,
+    this.expression,
+    this.bubble,
   });
 
   final MascotCharacter character;
@@ -99,12 +111,21 @@ class Mascot extends StatefulWidget {
   /// Show these shop outfits (one per slot) instead of what the player wears.
   final List<String>? outfits;
 
-  /// Dance when tapped: a shop dance id ('' = just wave), or null for the
-  /// one the player uses.
+  /// A shop dance id ('' = just wave), or null for the player's equipped dance.
   final String? dance;
 
-  /// Keep dancing (shop previews).
+  /// Keep the selected dance playing across pages. Set false for tap-only
+  /// choreography. The system reduced-motion setting takes priority.
   final bool danceLoop;
+
+  /// Shop pet id; null uses the equipped pet, '' shows no pet.
+  final String? pet;
+
+  /// Shop expression id; null uses the equipped face, '' shows the original.
+  final String? expression;
+
+  /// Bubble pack id; null uses the equipped pack, '' shows no bubble.
+  final String? bubble;
   final MascotMood mood;
 
   /// Height in logical pixels (width is 5/6 of it).
@@ -119,6 +140,7 @@ class Mascot extends StatefulWidget {
 class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   late final _bob = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
   // Lids close quickly and open a little slower, like a real blink.
+  late final _effects = AnimationController(vsync: this, duration: const Duration(seconds: 12));
   late final _blink = AnimationController(
     vsync: this,
     duration: const Duration(milliseconds: 90),
@@ -127,8 +149,14 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   late final _celebrate = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   late final _wave = AnimationController(vsync: this, duration: const Duration(milliseconds: 1100));
   late final _dance = AnimationController(vsync: this, duration: const Duration(milliseconds: 1600));
+  late final _bubble = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400));
   Timer? _blinkTimer;
+  Timer? _bubbleTimer;
   String? _currentDance;
+  String? _activeBubbleId;
+  String? _bubbleWord;
+  bool _bubbleStill = false;
+  int _bubbleIndex = 0;
   final _random = Random();
 
   @override
@@ -136,6 +164,7 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     super.initState();
     widget.controller?._state = this;
     wornDance.addListener(_danceSelectionChanged);
+    lessonCompletedPulse.addListener(_lessonCompleted);
     _scheduleBlink();
     if (widget.celebrateOnStart) _celebrate.forward();
   }
@@ -146,11 +175,14 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     // Respect the system "reduce motion" setting: no idle bobbing.
     if (MediaQuery.disableAnimationsOf(context)) {
       _bob.stop();
+      _effects.stop();
       _wave.reset();
       _celebrate.reset();
       _blink.reset();
+      _bubble.stop();
     } else if (!_bob.isAnimating) {
       _bob.repeat();
+      _effects.repeat();
     }
     _syncDance();
   }
@@ -159,6 +191,12 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
     if (widget.dance != null) return;
     _syncDance();
     setState(() {});
+  }
+
+  void _lessonCompleted() {
+    if (widget.character != MascotCharacter.bimo || (widget.pet ?? wornPet.value) != 'pet_star') return;
+    if (MediaQuery.disableAnimationsOf(context)) return;
+    _celebrate.forward(from: 0);
   }
 
   void _syncDance() {
@@ -184,11 +222,43 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
 
   /// A tap plays the selected choreography, or a wave without a dance.
   void _tapped() {
+    _showBubble();
     if (MediaQuery.disableAnimationsOf(context)) return;
     if (_danceId != null) {
       if (!widget.danceLoop) _dance.forward(from: 0);
     } else {
       _play(_wave);
+    }
+  }
+
+  void _celebrateWithBubble() {
+    _showBubble();
+    _play(_celebrate);
+  }
+
+  void _waveWithBubble() {
+    _showBubble();
+    _play(_wave);
+  }
+
+  void _showBubble() {
+    if (widget.character != MascotCharacter.bimo) return;
+    final id = widget.bubble ?? wornBubble.value;
+    final words = ShopItem.bubbleWords[id];
+    if (words == null || words.isEmpty) return;
+    _bubbleTimer?.cancel();
+    setState(() {
+      if (_activeBubbleId != id) _bubbleIndex = 0;
+      _activeBubbleId = id;
+      _bubbleWord = words[_bubbleIndex++ % words.length];
+      _bubbleStill = MediaQuery.disableAnimationsOf(context);
+    });
+    if (_bubbleStill) {
+      _bubbleTimer = Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) setState(() => _bubbleStill = false);
+      });
+    } else {
+      _bubble.forward(from: 0);
     }
   }
 
@@ -229,12 +299,16 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   void dispose() {
     if (widget.controller?._state == this) widget.controller!._state = null;
     _blinkTimer?.cancel();
+    _bubbleTimer?.cancel();
     wornDance.removeListener(_danceSelectionChanged);
+    lessonCompletedPulse.removeListener(_lessonCompleted);
     _bob.dispose();
+    _effects.dispose();
     _blink.dispose();
     _celebrate.dispose();
     _wave.dispose();
     _dance.dispose();
+    _bubble.dispose();
     super.dispose();
   }
 
@@ -242,9 +316,9 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final dark = Theme.of(context).brightness == Brightness.dark;
     // Only Bimo dresses up (the player's mascot).
-    return ValueListenableBuilder<List<String>>(
-      valueListenable: wornOutfits,
-      builder: (context, worn, _) => GestureDetector(
+    return ListenableBuilder(
+      listenable: Listenable.merge([wornOutfits, wornPet, wornExpression, wornBubble]),
+      builder: (context, _) => GestureDetector(
         onTap: _tapped,
         child: RepaintBoundary(
           child: CustomPaint(
@@ -254,15 +328,22 @@ class _MascotState extends State<Mascot> with TickerProviderStateMixin {
               mood: widget.mood,
               dark: dark,
               bob: _bob,
+              effects: _effects,
               blink: _blink,
               celebrate: _celebrate,
               wave: _wave,
               dance: _dance,
               danceId: _danceId,
               danceLoop: widget.danceLoop && _dance.isAnimating,
+              pet: widget.character == MascotCharacter.bimo ? widget.pet ?? wornPet.value : null,
+              expression: widget.character == MascotCharacter.bimo ? widget.expression ?? wornExpression.value : null,
+              bubble: _bubble,
+              bubbleId: _activeBubbleId == (widget.bubble ?? wornBubble.value) ? _activeBubbleId : null,
+              bubbleWord: _bubbleWord,
+              bubbleStill: _bubbleStill,
               outfits: widget.character != MascotCharacter.bimo
                   ? const []
-                  : widget.outfits ?? (widget.outfit == null ? worn : [if (widget.outfit!.isNotEmpty) widget.outfit!]),
+                  : widget.outfits ?? (widget.outfit == null ? wornOutfits.value : [if (widget.outfit!.isNotEmpty) widget.outfit!]),
             ),
           ),
         ),
@@ -325,19 +406,32 @@ class _MascotPainter extends CustomPainter {
     required this.mood,
     required this.dark,
     required this.bob,
+    required this.effects,
     required this.blink,
     required this.celebrate,
     required this.wave,
     required this.dance,
     required this.danceId,
     required this.danceLoop,
+    required this.bubble,
+    required this.bubbleStill,
+    this.bubbleId,
+    this.bubbleWord,
+    this.pet,
+    this.expression,
     this.outfits = const [],
-  }) : super(repaint: Listenable.merge([bob, blink, celebrate, wave, dance]));
+  }) : super(repaint: Listenable.merge([bob, effects, blink, celebrate, wave, dance, bubble]));
 
   final MascotCharacter character;
 
   /// Shop outfit ids (Bimo only), at most one per slot.
   final List<String> outfits;
+  final String? pet;
+  final String? expression;
+  final Animation<double> effects;
+  final Animation<double> bubble;
+  final String? bubbleId, bubbleWord;
+  final bool bubbleStill;
 
   bool _wears(String id) => outfits.contains(id);
   final MascotMood mood;
@@ -390,6 +484,11 @@ class _MascotPainter extends CustomPainter {
       _fill((dark ? Colors.white : _navy).withValues(alpha: dark ? 0.08 : 0.12)),
     );
 
+    // Meteors and nebula clouds pass behind Bimo.
+    for (final id in outfits) {
+      if (id == 'effect_meteor' || id == 'effect_cosmic') this._paintFloatingEffect(canvas, id);
+    }
+
     canvas.save();
     canvas.translate(_pose.travel, bobY - jump - _pose.jump);
     if (character == MascotCharacter.kancil) {
@@ -427,13 +526,20 @@ class _MascotPainter extends CustomPainter {
     _frontItems(canvas, celebrating ? c : null);
     if (character != MascotCharacter.kancil) canvas.restore();
     canvas.restore();
+    if (character == MascotCharacter.bimo) _paintPet(canvas);
     if (_wears('sparkles')) _twinkles(canvas);
     if (_wears('bubbles')) _bubbles(canvas);
     if (_wears('stars')) _orbitingStars(canvas);
     if (_wears('fireflies')) _fireflies(canvas);
+    for (final id in outfits) {
+      if (id.startsWith('effect_') && id != 'effect_meteor' && id != 'effect_cosmic') {
+        this._paintFloatingEffect(canvas, id);
+      }
+    }
 
     if (celebrating) {
       _sparkles(canvas, c);
+      _paintSpeechBubble(canvas);
       return;
     }
     switch (mood) {
@@ -454,6 +560,7 @@ class _MascotPainter extends CustomPainter {
       case MascotMood.idle || MascotMood.happy || MascotMood.sad || MascotMood.wink || MascotMood.oops:
         break;
     }
+    _paintSpeechBubble(canvas);
   }
 
   // ---- Shop outfits (Bimo, in bimo.svg coordinates) -----------------------------
@@ -473,6 +580,9 @@ class _MascotPainter extends CustomPainter {
           _sash(canvas);
         case 'chefhat':
           _neckerchief(canvas);
+          _costumeBody(canvas, id);
+        case 'rainy' || 'doctor' || 'festival' || 'beach' || 'pajamas' || 'gardener' || 'astronaut' || 'cape':
+          _costumeBody(canvas, id);
         case 'satchel':
           _satchel(canvas);
         case 'dragon':
@@ -494,11 +604,13 @@ class _MascotPainter extends CustomPainter {
           _mask(canvas);
         case 'starglasses':
           _starGlasses(canvas);
+        case 'beach':
+          _sunglasses(canvas);
       }
     }
     for (final id in outfits) {
       switch (id) {
-        case 'watch' || 'bracelet' || 'wristband' || 'bangle' || 'cometcuff':
+        case 'watch' || 'bracelet' || 'wristband' || 'bangle' || 'cometcuff' || 'gardener':
           _onThumb(canvas, celebrateT, id);
         case 'ring':
           _fingerTransform(canvas, const Rect.fromLTWH(202, 80, 42, 160), 2);
@@ -547,6 +659,8 @@ class _MascotPainter extends CustomPainter {
           _sherlock(canvas);
         case 'astronaut':
           _astronaut(canvas);
+        case 'rainy' || 'doctor' || 'festival' || 'beach' || 'pajamas' || 'gardener':
+          _costumeHead(canvas, id);
       }
     }
   }
@@ -639,6 +753,11 @@ class _MascotPainter extends CustomPainter {
     // Across the thumb, near where it meets the palm.
     const band = Rect.fromLTRB(97, 262, 147, 280);
     switch (id) {
+      case 'gardener':
+        final glove = RRect.fromLTRBR(99, 199, 145, 269, const Radius.circular(18));
+        canvas.drawRRect(glove, _fill(const Color(0xFFFDE68A)));
+        canvas.drawRRect(glove, _stroke(const Color(0xFFB45309), 3));
+        canvas.drawRect(const Rect.fromLTRB(98, 260, 146, 276), _fill(const Color(0xFF22C55E)));
       case 'cometcuff':
         _cometCuff(canvas);
       case 'watch':
@@ -765,6 +884,7 @@ class _MascotPainter extends CustomPainter {
     for (final id in outfits) {
       if (const {'selipar', 'sneakers', 'boots', 'skates', 'goldshoes', 'moonboots'}.contains(id)) shoes = id;
     }
+    if (shoes == null && _costumeShoe(canvas, x, toe)) return;
     switch (shoes) {
       case 'moonboots':
         _moonBoot(canvas, x, toe);
@@ -1657,7 +1777,9 @@ class _MascotPainter extends CustomPainter {
   }
 
   void _face(Canvas canvas, {required bool celebrating}) {
-    final m = celebrating ? MascotMood.happy : mood;
+    final galaxy = !celebrating && character == MascotCharacter.bimo && expression == 'expr_galaxy' &&
+        (mood == MascotMood.idle || mood == MascotMood.happy);
+    final m = celebrating || galaxy ? MascotMood.happy : mood;
     final look = _look;
     final kancil = character == MascotCharacter.kancil;
 
@@ -1679,12 +1801,26 @@ class _MascotPainter extends CustomPainter {
       }
     }
 
+    // Collectible faces replace the calm face; game feedback still takes priority.
+    if (!celebrating && character == MascotCharacter.bimo &&
+        (mood == MascotMood.idle || mood == MascotMood.happy) &&
+        expression != null && _drawCollectibleExpression(canvas, expression!)) {
+      return;
+    }
+
     // Eyes: squinty arcs while celebrating, closed when sleepy, otherwise
     // open and blinking (shapes per mood).
     final open = 1 - blink.value;
     if (celebrating) {
       _arc(canvas, 152, 282, 168, 262, 184, 6);
       _arc(canvas, 218, 282, 234, 262, 250, 6);
+    } else if (galaxy && open >= 0.2) {
+      for (final cx in [168.0, 234.0]) {
+        _galaxyEye(canvas, cx, open);
+      }
+      final shimmer = 0.75 + sin(bob.value * 4 * pi) * 0.25;
+      _star(canvas, const Offset(133, 265), 8 * shimmer, const Color(0xFFFDE047));
+      _star(canvas, const Offset(267, 260), 6 * shimmer, const Color(0xFFBAE6FD));
     } else if (m == MascotMood.love) {
       for (final cx in [168.0, 234.0]) {
         _heart(canvas, Offset(cx, 278), 1, const Color(0xFFF43F5E), const Color(0xFFBE123C));
@@ -1826,6 +1962,23 @@ class _MascotPainter extends CustomPainter {
       canvas.drawCircle(const Offset(3, 3), 10, _fill(_navy));
       canvas.drawCircle(const Offset(7, -2), 3.5, _fill(Colors.white));
     }
+    canvas.restore();
+  }
+
+  void _galaxyEye(Canvas canvas, double cx, double open) {
+    canvas.save();
+    canvas.translate(cx, 276);
+    canvas.scale(1, open);
+    final eye = Rect.fromCenter(center: Offset.zero, width: 36, height: 44);
+    canvas.drawOval(eye, _fill(Colors.white));
+    canvas.drawOval(eye, _stroke(const Color(0xFF6D28D9), 4));
+    canvas.drawCircle(const Offset(2, 2), 12, _fill(const Color(0xFF312E81)));
+    canvas.save();
+    canvas.translate(3, 1);
+    canvas.rotate(sin(bob.value * 2 * pi) * 0.2);
+    _star(canvas, Offset.zero, 8 + sin(bob.value * 4 * pi) * 1.5, const Color(0xFFFDE047));
+    canvas.restore();
+    canvas.drawCircle(const Offset(7, -7), 2.5, _fill(Colors.white));
     canvas.restore();
   }
 
@@ -2002,5 +2155,10 @@ class _MascotPainter extends CustomPainter {
       old.character != character ||
       old.danceId != danceId ||
       old.danceLoop != danceLoop ||
+      old.pet != pet ||
+      old.expression != expression ||
+      old.bubbleId != bubbleId ||
+      old.bubbleWord != bubbleWord ||
+      old.bubbleStill != bubbleStill ||
       !listEquals(old.outfits, outfits);
 }

@@ -3,6 +3,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../models/shop_item.dart';
+import '../models/bimo_sticker.dart';
 import '../models/sign.dart';
 import '../services/account.dart';
 import '../services/achievements.dart';
@@ -13,6 +14,7 @@ import '../services/speech.dart';
 import '../services/user_data.dart';
 import '../theme/app_theme.dart';
 import '../widgets/brand.dart';
+import '../widgets/bimo_sticker_art.dart';
 import '../widgets/streak_card.dart';
 import '../widgets/user_avatar.dart';
 import 'achievements_screen.dart';
@@ -25,6 +27,7 @@ import 'learning_path_screen.dart';
 import 'login_screen.dart';
 import 'onboarding_screen.dart';
 import 'shop_screen.dart';
+import 'sticker_board_screen.dart';
 
 /// Profile (guest or logged-in learner) and settings.
 class ProfileScreen extends StatelessWidget {
@@ -62,11 +65,12 @@ class ProfileScreen extends StatelessWidget {
               },
             ),
             const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _BadgesCard()),
+            const Padding(padding: EdgeInsets.fromLTRB(14, 8, 14, 0), child: _StickerCard()),
             const SizedBox(height: 8),
             ListTile(
               leading: const Text('🛍️', style: TextStyle(fontSize: 22)),
               title: const Text('Bimo\'s Shop'),
-              subtitle: Text('🪙 ${data.coins} coins · outfits, frames, colours'),
+              subtitle: Text('🪙 ${data.coins} coins · outfits, stickers and more'),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const ShopScreen())),
             ),
@@ -195,8 +199,8 @@ class ProfileScreen extends StatelessWidget {
             ),
             SwitchListTile(
               secondary: const Icon(Icons.music_note_outlined),
-              title: const Text('Theme song'),
-              subtitle: const Text('Plays across the whole app'),
+              title: const Text('Background music'),
+              subtitle: const Text('Plays your selected shop song across the app'),
               value: settings.music,
               onChanged: (v) => settings.music = v,
             ),
@@ -641,6 +645,68 @@ class _ProfilePhotoState extends State<_ProfilePhoto> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _StickerCard extends StatelessWidget {
+  const _StickerCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final data = UserData.instance;
+    final collected = BimoSticker.all.where((s) => data.owns(ShopItem.byId(s.id)!)).length;
+    final slots = data.placedStickers;
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StickerBoardScreen())),
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('🃏 Bimo Stickers', style: Theme.of(context).textTheme.titleMedium),
+                    Text('$collected of ${BimoSticker.all.length} collected', style: Theme.of(context).textTheme.bodySmall),
+                  ],
+                ),
+              ),
+              for (final id in slots)
+                Padding(
+                  padding: const EdgeInsets.only(left: 3),
+                  child: _ProfileStickerSlot(id),
+                ),
+              const SizedBox(width: 4),
+              const Icon(Icons.chevron_right),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileStickerSlot extends StatelessWidget {
+  const _ProfileStickerSlot(this.id);
+  final String? id;
+
+  @override
+  Widget build(BuildContext context) {
+    final sticker = BimoSticker.byId(id);
+    if (sticker != null) return BimoStickerArt(sticker, size: 42);
+    return Container(
+      width: 42,
+      height: 42,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: const Icon(Icons.add, size: 17),
     );
   }
 }

@@ -1,29 +1,36 @@
 import 'package:flutter/material.dart';
 
 import '../models/shop_item.dart';
+import '../models/bimo_sticker.dart';
+import '../models/bimo_effect.dart';
 import '../services/account.dart';
+import '../services/app_settings.dart';
+import '../services/music.dart';
 import '../services/sfx.dart';
 import '../services/user_data.dart';
-import '../theme/app_theme.dart';
 import '../widgets/confetti.dart';
 import '../widgets/game_kit.dart';
 import '../widgets/mascot.dart';
+import '../widgets/bimo_sticker_art.dart';
 import '../widgets/user_avatar.dart';
+import 'sticker_board_screen.dart';
 
 const _gold = Color(0xFFF59E0B);
 const _colors = [Color(0xFFFACC15), Color(0xFFF97316)];
 
-/// Bimo's Shop: spend coins (1 per XP earned) on outfits for Bimo, avatar
-/// frames, app colours and streak freezes. Spending doesn't lower XP.
+/// Bimo's Shop: spend coins (1 per XP earned) on collectibles and boosts.
+/// Spending doesn't lower XP.
 class ShopScreen extends StatefulWidget {
-  const ShopScreen({super.key});
+  const ShopScreen({super.key, this.initialKind = ShopKind.outfit});
+
+  final ShopKind initialKind;
 
   @override
   State<ShopScreen> createState() => _ShopScreenState();
 }
 
 class _ShopScreenState extends State<ShopScreen> {
-  ShopKind _kind = ShopKind.outfit;
+  late ShopKind _kind = widget.initialKind;
 
   /// The outfit Bimo models in the header (last one tapped), with what he
   /// wears in the other slots; null = just what he wears.
@@ -31,13 +38,33 @@ class _ShopScreenState extends State<ShopScreen> {
 
   /// The dance Bimo shows off in the header (last one tapped): '' = wave.
   String? _tryingDance;
+  String? _tryingPet;
+  String? _tryingExpression;
+  String? _tryingBubble;
   final _bimo = MascotController();
   int _bought = 0;
 
+  @override
+  void dispose() {
+    Music.instance.stopPreview();
+    super.dispose();
+  }
+
   Future<void> _tap(ShopItem item) async {
     final data = UserData.instance;
-    if (item.kind == ShopKind.outfit) setState(() => _trying = item);
+    if (item.kind == ShopKind.sticker && data.owns(item)) {
+      await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const StickerBoardScreen()));
+      return;
+    }
+    if (item.kind == ShopKind.outfit || item.kind == ShopKind.effect) setState(() => _trying = item);
     if (item.kind == ShopKind.dance) _showDance(item.id);
+    if (item.kind == ShopKind.pet) setState(() => _tryingPet = item.id);
+    if (item.kind == ShopKind.expression) setState(() => _tryingExpression = item.id);
+    if (item.kind == ShopKind.song) Music.instance.preview(item.id);
+    if (item.kind == ShopKind.bubble) {
+      setState(() => _tryingBubble = item.id);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _bimo.say());
+    }
     if (item.kind != ShopKind.freeze && data.owns(item)) {
       // Owned: wear it, or take it off.
       final wearing = data.isWearing(item);
@@ -46,6 +73,11 @@ class _ShopScreenState extends State<ShopScreen> {
         setState(() => _trying = null);
       } else {
         data.wear(item.kind, wearing ? null : item);
+        if (item.kind == ShopKind.dance && wearing) _showDance('');
+        if (item.kind == ShopKind.effect && wearing) setState(() => _trying = null);
+        if (item.kind == ShopKind.pet && wearing) setState(() => _tryingPet = '');
+        if (item.kind == ShopKind.expression && wearing) setState(() => _tryingExpression = '');
+        if (item.kind == ShopKind.bubble && wearing) setState(() => _tryingBubble = '');
       }
       return;
     }
@@ -100,7 +132,10 @@ class _ShopScreenState extends State<ShopScreen> {
                           child: ChoiceChip(
                             label: Text('${kind.emoji} ${kind.title}'),
                             selected: _kind == kind,
-                            onSelected: (_) => setState(() => _kind = kind),
+                            onSelected: (_) {
+                              if (_kind == ShopKind.song && kind != _kind) Music.instance.stopPreview();
+                              setState(() => _kind = kind);
+                            },
                           ),
                         ),
                     ],
@@ -108,6 +143,48 @@ class _ShopScreenState extends State<ShopScreen> {
                 ),
                 const SizedBox(height: 12),
                 if (_kind == ShopKind.freeze) _freezeInfo(context),
+                if (_kind == ShopKind.song)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      AppSettings.instance.music
+                          ? 'Tap a song to hear an 8-second preview. Your chosen song plays while music is on.'
+                          : 'Turn on Background music in Profile to hear song previews.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (_kind == ShopKind.bubble)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Tap a pack to try it, or tap Bimo to see another catchphrase.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (_kind == ShopKind.pet)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Choose one companion to follow Bimo. Scroll for animal, magical and funny pets.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (_kind == ShopKind.effect)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Tap an effect to preview it on Bimo above. One effect can float around him at a time, even with a costume.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+                if (_kind == ShopKind.sticker)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 10),
+                    child: Text(
+                      'Collect mini Bimo illustrations with coins or by learning signs and passing challenges. Place up to three on your profile.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
                 GridView.count(
                   crossAxisCount: 2,
                   shrinkWrap: true,
@@ -117,21 +194,72 @@ class _ShopScreenState extends State<ShopScreen> {
                   childAspectRatio: 0.78,
                   children: [
                     // The look before anything was bought: free, always there.
-                    if (_kind != ShopKind.freeze)
+                    if (_kind != ShopKind.freeze && _kind != ShopKind.sticker)
                       _OriginalCard(
                         key: ValueKey('original-${_kind.name}'),
                         kind: _kind,
                         onTap: () {
                           if (_kind == ShopKind.outfit) setState(() => _trying = null);
+                          if (_kind == ShopKind.effect) setState(() => _trying = null);
                           if (_kind == ShopKind.dance) _showDance('');
+                          if (_kind == ShopKind.pet) setState(() => _tryingPet = '');
+                          if (_kind == ShopKind.expression) setState(() => _tryingExpression = '');
+                          if (_kind == ShopKind.song) Music.instance.preview(null);
+                          if (_kind == ShopKind.bubble) setState(() => _tryingBubble = '');
                           UserData.instance.wear(_kind, null);
                         },
                       ),
-                    if (_kind != ShopKind.outfit)
+                    if (_kind != ShopKind.outfit && _kind != ShopKind.pet && _kind != ShopKind.effect)
                       for (final item in ShopItem.all.where((i) => i.kind == _kind))
                         _ItemCard(key: ValueKey(item.id), item: item, onTap: () => _tap(item)),
                   ],
                 ),
+                if (_kind == ShopKind.pet)
+                  for (final group in ShopItem.petGroups.entries) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+                      child: Text(
+                        group.key,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.78,
+                      children: [
+                        for (final id in group.value)
+                          if (ShopItem.byId(id) case final item?)
+                            _ItemCard(key: ValueKey(item.id), item: item, onTap: () => _tap(item)),
+                      ],
+                    ),
+                  ],
+                if (_kind == ShopKind.effect)
+                  for (final group in EffectGroup.values) ...[
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(4, 20, 4, 8),
+                      child: Text(
+                        group.title,
+                        style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w900),
+                      ),
+                    ),
+                    GridView.count(
+                      crossAxisCount: 2,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      mainAxisSpacing: 10,
+                      crossAxisSpacing: 10,
+                      childAspectRatio: 0.78,
+                      children: [
+                        for (final effect in BimoEffect.all.where((e) => e.group == group))
+                          if (ShopItem.byId(effect.id) case final item?)
+                            _ItemCard(key: ValueKey(item.id), item: item, onTap: () => _tap(item)),
+                      ],
+                    ),
+                  ],
                 // Outfits: a section per slot; one of each can be worn at once.
                 if (_kind == ShopKind.outfit)
                   for (final slot in OutfitSlot.values) ...[
@@ -184,8 +312,8 @@ class _ShopScreenState extends State<ShopScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _bimo.dance());
   }
 
-  /// What Bimo wears, with the tapped outfit put on in its slot (and the
-  /// costume rule: a costume hides head, face, palm and wrist items).
+  /// What Bimo shows in the header, including a tapped outfit or effect.
+  /// Costumes hide head, face, palm and wrist outfits.
   List<String> _preview() {
     final data = UserData.instance;
     final trying = _trying;
@@ -198,9 +326,11 @@ class _ShopScreenState extends State<ShopScreen> {
       if (slot.underCostume) worn.remove(OutfitSlot.costume);
     }
     final costume = worn.containsKey(OutfitSlot.costume);
+    final effect = trying?.kind == ShopKind.effect ? trying!.id : data.worn(ShopKind.effect)?.id;
     return [
       for (final MapEntry(key: slot, value: id) in worn.entries)
         if (!(costume && slot.underCostume)) id,
+      if (effect != null) effect,
     ];
   }
 
@@ -220,7 +350,7 @@ class _ShopScreenState extends State<ShopScreen> {
             padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
             child: Row(
               children: [
-                Mascot(size: 120, controller: _bimo, mood: MascotMood.happy, outfits: _preview(), dance: _tryingDance),
+                Mascot(size: 120, controller: _bimo, mood: MascotMood.happy, outfits: _preview(), dance: _tryingDance, pet: _tryingPet, expression: _tryingExpression, bubble: _tryingBubble),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -300,8 +430,13 @@ class _OriginalCard extends StatelessWidget {
         : data.worn(kind) == null;
     final (name, text) = switch (kind) {
       ShopKind.outfit => ('Original Bimo', 'Take everything off'),
+      ShopKind.effect => ('No effect', 'Bimo without floating decorations'),
       ShopKind.frame => ('No frame', 'Your picture on its own'),
       ShopKind.dance => ('Just a wave', 'Bimo waves when you tap him'),
+      ShopKind.pet => ('No companion', 'Bimo explores on his own'),
+      ShopKind.expression => ('Original face', 'Bimo smiles as usual'),
+      ShopKind.song => ('Bimo theme', 'The original cheerful loop'),
+      ShopKind.bubble => ('No speech bubble', 'Bimo keeps quiet'),
       _ => ('Original', 'The app\'s own black and white'),
     };
     return Material(
@@ -323,24 +458,19 @@ class _OriginalCard extends StatelessWidget {
               Expanded(
                 child: Center(
                   child: switch (kind) {
-                    ShopKind.outfit => const Mascot(size: 96, outfit: '', mood: MascotMood.happy),
-                    ShopKind.dance => const Mascot(size: 96, outfit: '', dance: '', mood: MascotMood.happy),
+                    ShopKind.outfit => const Mascot(size: 96, outfit: '', pet: '', mood: MascotMood.happy),
+                    ShopKind.effect => const Mascot(size: 96, outfit: '', pet: '', mood: MascotMood.happy),
+                    ShopKind.dance => const Mascot(size: 96, outfit: '', pet: '', dance: '', mood: MascotMood.happy),
+                    ShopKind.pet => const Mascot(size: 96, outfit: '', pet: '', mood: MascotMood.happy),
+                    ShopKind.expression => const Mascot(size: 96, outfit: '', pet: '', expression: '', mood: MascotMood.happy),
+                    ShopKind.song => const Icon(Icons.music_note_rounded, size: 72, color: Color(0xFF2563EB)),
+                    ShopKind.bubble => const Icon(Icons.chat_bubble_outline_rounded, size: 72, color: Color(0xFF2563EB)),
                     ShopKind.frame => UserAvatar(
                       name: Account.instance.signedIn ? Account.instance.name : 'You',
                       url: Account.instance.avatarUrl,
                       size: 76,
                     ),
-                    _ => Container(
-                      width: 76,
-                      height: 76,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: AppTheme.shadScheme(null, theme.brightness).primary,
-                        border: Border.all(color: Colors.white, width: 4),
-                        boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
-                      ),
-                      child: const Center(child: Text('⚫', style: TextStyle(fontSize: 30))),
-                    ),
+                    _ => const Icon(Icons.circle_outlined, size: 72),
                   },
                 ),
               ),
@@ -357,8 +487,8 @@ class _OriginalCard extends StatelessWidget {
                 ),
                 child: Text(
                   wearing
-                      ? (kind == ShopKind.theme || kind == ShopKind.dance ? '✓ Using' : '✓ Wearing')
-                      : (kind == ShopKind.theme || kind == ShopKind.dance ? 'Use · Free' : 'Wear · Free'),
+                      ? (kind == ShopKind.dance || kind == ShopKind.expression || kind == ShopKind.song || kind == ShopKind.bubble ? '✓ Using' : '✓ Wearing')
+                      : (kind == ShopKind.dance || kind == ShopKind.expression || kind == ShopKind.song || kind == ShopKind.bubble ? 'Use · Free' : 'Wear · Free'),
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: wearing ? const Color(0xFF16A34A) : theme.colorScheme.primary,
@@ -388,14 +518,14 @@ class _ItemCard extends StatelessWidget {
     final owned = item.kind != ShopKind.freeze && data.owns(item);
     final wearing = owned && data.isWearing(item);
     final affordable = data.canBuy(item);
-    final (label, color) = wearing
-        ? (
-            item.kind == ShopKind.theme || item.kind == ShopKind.dance ? '✓ Using' : '✓ Wearing',
-            const Color(0xFF16A34A),
-          )
-        : owned
-        ? (item.kind == ShopKind.theme || item.kind == ShopKind.dance ? 'Use' : 'Wear', theme.colorScheme.primary)
-        : ('🪙 ${item.price}', affordable ? _gold : theme.colorScheme.onSurfaceVariant);
+    final uses = {ShopKind.dance, ShopKind.expression, ShopKind.song, ShopKind.bubble}.contains(item.kind);
+    final label = wearing
+        ? item.kind == ShopKind.sticker ? '✓ On profile' : uses ? '✓ Using' : '✓ Wearing'
+        : owned ? item.kind == ShopKind.sticker ? 'Place' : uses ? 'Use' : 'Wear'
+        : '🪙 ${item.price}';
+    final color = wearing
+        ? const Color(0xFF16A34A)
+        : owned ? theme.colorScheme.primary : affordable ? _gold : theme.colorScheme.onSurfaceVariant;
     return Material(
       color: theme.colorScheme.surface,
       shape: RoundedRectangleBorder(
@@ -421,7 +551,11 @@ class _ItemCard extends StatelessWidget {
                 style: const TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
               ),
               Text(
-                item.description,
+                item.kind == ShopKind.sticker
+                    ? '${BimoSticker.byId(item.id)!.rarity.label} · ${BimoSticker.byId(item.id)!.milestone?.hint ?? item.description}'
+                    : item.kind == ShopKind.effect
+                    ? '${BimoEffect.byId(item.id)!.rarity.label} · ${item.description}'
+                    : item.description,
                 maxLines: 2,
                 textAlign: TextAlign.center,
                 overflow: TextOverflow.ellipsis,
@@ -450,24 +584,25 @@ class _ItemCard extends StatelessWidget {
 
   Widget _preview(BuildContext context) {
     return switch (item.kind) {
-      ShopKind.outfit => Mascot(size: 96, outfit: item.id, mood: MascotMood.happy),
-      ShopKind.dance => Mascot(size: 96, outfit: '', dance: item.id, danceLoop: true, mood: MascotMood.happy),
+      ShopKind.outfit => Mascot(size: 96, outfit: item.id, pet: '', mood: MascotMood.happy),
+      ShopKind.effect => Text(item.emoji, style: const TextStyle(fontSize: 64)),
+      ShopKind.dance => Mascot(size: 96, outfit: '', pet: '', dance: item.id, danceLoop: true, mood: MascotMood.happy),
+      ShopKind.pet => Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Mascot(size: 96, outfit: '', pet: item.id, mood: MascotMood.happy),
+          Text(item.emoji, style: const TextStyle(fontSize: 32)),
+        ],
+      ),
+      ShopKind.expression => Mascot(size: 96, outfit: '', pet: '', expression: item.id, mood: MascotMood.happy),
+      ShopKind.song => Text(item.emoji, style: const TextStyle(fontSize: 64)),
+      ShopKind.bubble => BubblePreview(packId: item.id, word: ShopItem.bubbleWords[item.id]!.first),
+      ShopKind.sticker => BimoStickerArt(BimoSticker.byId(item.id)!, size: 94),
       ShopKind.frame => UserAvatar(
         name: Account.instance.signedIn ? Account.instance.name : 'You',
         url: Account.instance.avatarUrl,
         frame: item.id,
         size: 76,
-      ),
-      ShopKind.theme => Container(
-        width: 76,
-        height: 76,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: AppTheme.shadScheme(item.id, Theme.of(context).brightness).primary,
-          border: Border.all(color: Colors.white, width: 4),
-          boxShadow: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
-        ),
-        child: Center(child: Text(item.emoji, style: const TextStyle(fontSize: 30))),
       ),
       ShopKind.freeze => Stack(
         clipBehavior: Clip.none,

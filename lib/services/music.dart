@@ -1,31 +1,41 @@
+import 'dart:async';
+
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/widgets.dart';
 
+import '../models/shop_item.dart';
 import 'app_settings.dart';
 
-/// The theme song (assets/sounds/theme.wav, made by tool/make_theme_song.py),
-/// looping quietly under everything while the app is open. Follows the
-/// "Theme song" setting and its volume, stops in the background, and dips
-/// while a word is spoken.
+/// Loops the selected shop song under the app. Respects the music setting,
+/// volume, app lifecycle, and speech ducking. The original theme is free.
 class Music with WidgetsBindingObserver {
   Music._();
 
   static final Music instance = Music._();
 
-  /// Made once, on first play (a second call waits for the same one).
   Future<AudioPlayer>? _player;
+  Future<void> _pending = Future<void>.value();
+  Timer? _previewTimer;
+  String? _currentAsset;
+  String? _previewSong;
+  bool _previewing = false;
   bool _foreground = true;
   bool _ducked = false;
 
   void init() {
     WidgetsBinding.instance.addObserver(this);
     AppSettings.instance.addListener(_update);
+    wornSong.addListener(_update);
     _update();
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground) {
+      _previewTimer?.cancel();
+      _previewing = false;
+    }
     _update();
   }
 
@@ -36,31 +46,62 @@ class Music with WidgetsBindingObserver {
     _update();
   }
 
+  /// Hear eight seconds of a song in the shop, then restore the equipped one.
+  /// Passing null previews the original Bimo theme.
+  void preview(String? songId) {
+    if (!AppSettings.instance.music || !_foreground) return;
+    _previewTimer?.cancel();
+    _previewSong = songId;
+    _previewing = true;
+    _update();
+    _previewTimer = Timer(const Duration(seconds: 8), stopPreview);
+  }
+
+  void stopPreview() {
+    if (!_previewing) return;
+    _previewTimer?.cancel();
+    _previewing = false;
+    _update();
+  }
+
   double get _volume => AppSettings.instance.musicVolume * (_ducked ? 0.3 : 1);
 
-  Future<void> _update() async {
-    final play = AppSettings.instance.music && _foreground;
-    try {
-      if (!play) {
-        await (await _player)?.pause();
-        return;
-      }
-      final player = await (_player ??= _create());
-      await player.setVolume(_volume);
-      if (player.state != PlayerState.playing) await player.resume();
-    } catch (e) {
-      // Music is a nice-to-have; never let it break the app.
-      debugPrint('Music: $e');
+  String _assetFor(String? id) => switch (id) {
+    'song_sunny' => 'sounds/song_sunny.wav',
+    'song_calm' => 'sounds/song_calm.wav',
+    'song_arcade' => 'sounds/song_arcade.wav',
+    _ => 'sounds/theme.wav',
+  };
+
+  // Audio source changes are serialized so rapid previews and tab changes
+  // cannot leave an older request playing over the latest selection.
+  void _update() {
+    _pending = _pending.then((_) => _apply()).catchError((Object error) {
+      debugPrint('Music: $error');
+    });
+  }
+
+  Future<void> _apply() async {
+    if (!AppSettings.instance.music || !_foreground) {
+      await (await _player)?.pause();
+      return;
     }
+    final player = await (_player ??= _create());
+    final asset = _assetFor(_previewing ? _previewSong : wornSong.value);
+    if (_currentAsset != asset) {
+      await player.stop();
+      await player.setSource(AssetSource(asset));
+      _currentAsset = asset;
+    }
+    await player.setVolume(_volume);
+    if (player.state != PlayerState.playing) await player.resume();
   }
 
   Future<AudioPlayer> _create() async {
     final player = AudioPlayer();
-    // Its own audio context: mixes with the sound effects and speech rather
-    // than stopping them.
+    // Mix with sound effects and speech rather than stopping them.
     await player.setAudioContext(AudioContextConfig(focus: AudioContextConfigFocus.mixWithOthers).build());
     await player.setReleaseMode(ReleaseMode.loop);
-    await player.setSource(AssetSource('sounds/theme.wav'));
     return player;
   }
 }

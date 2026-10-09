@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'config/supabase_config.dart';
-import 'models/shop_item.dart';
 import 'screens/dictionary_screen.dart';
 import 'screens/duel_result_screen.dart';
 import 'screens/learn_screen.dart';
@@ -54,25 +53,24 @@ class BimApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
-      // The app colour bought in the shop, if any.
-      listenable: Listenable.merge([AppSettings.instance, wornTheme]),
+      listenable: AppSettings.instance,
       // shadcn_ui on top of Material: screens can mix Shad* and Material widgets.
       builder: (context, _) => ShadApp.custom(
         themeMode: AppSettings.instance.themeMode,
         theme: ShadThemeData(
           brightness: Brightness.light,
-          colorScheme: AppTheme.shadScheme(wornTheme.value, Brightness.light),
+          colorScheme: AppTheme.shadScheme(Brightness.light),
         ),
         darkTheme: ShadThemeData(
           brightness: Brightness.dark,
-          colorScheme: AppTheme.shadScheme(wornTheme.value, Brightness.dark),
+          colorScheme: AppTheme.shadScheme(Brightness.dark),
         ),
         appBuilder: (context) => MaterialApp(
           title: 'BIM Sign',
           debugShowCheckedModeBanner: false,
           themeMode: AppSettings.instance.themeMode,
-          theme: AppTheme.light(wornTheme.value),
-          darkTheme: AppTheme.dark(wornTheme.value),
+          theme: AppTheme.light(),
+          darkTheme: AppTheme.dark(),
           builder: (context, child) => TapSounds(child: AppFrame(child: ShadAppBuilder(child: child!))),
           // First launch: the tutorial before the app. People who already
           // used the app (before the tutorial existed) don't see it.

@@ -145,11 +145,17 @@ Future<void> showDailyGoalPicker(BuildContext context) async {
   final picked = await showModalBottomSheet<int>(
     context: context,
     showDragHandle: true,
+    isScrollControlled: true,
+    useSafeArea: true,
+    constraints: BoxConstraints(
+      maxHeight: MediaQuery.sizeOf(context).height * .85,
+    ),
     builder: (context) => SafeArea(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+      child: ListView(
+        shrinkWrap: true,
+        padding: const EdgeInsets.only(bottom: 16),
         children: [
-          Text('Daily goal', style: Theme.of(context).textTheme.titleMedium),
+          Text('Daily goal', style: Theme.of(context).textTheme.titleMedium, textAlign: TextAlign.center),
           const Padding(
             padding: EdgeInsets.fromLTRB(24, 4, 24, 8),
             child: Text('How much XP do you want to earn each day?', textAlign: TextAlign.center),

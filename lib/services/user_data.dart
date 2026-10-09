@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/learning_path.dart';
+import '../models/bimo_sticker.dart';
+import '../models/bimo_effect.dart';
 import '../models/shop_item.dart';
 import '../models/sign.dart';
 import 'app_settings.dart';
@@ -94,6 +96,8 @@ class UserData extends ChangeNotifier {
     _owned = (prefs.getStringList('owned') ?? []).toSet();
     _equipped = (jsonDecode(prefs.getString('equipped') ?? '{}') as Map<String, dynamic>).cast<String, String>();
     _migrateOutfit();
+    _equipped.remove('theme');
+    _prefs.setString('equipped', jsonEncode(_equipped));
     _frozenDays = (prefs.getStringList('frozenDays') ?? []).toSet();
     _checkpoints = (prefs.getStringList('checkpoints') ?? []).toSet();
     _scheduleUnreviewed();
@@ -870,16 +874,51 @@ class UserData extends ChangeNotifier {
 
   // ---- Shop ------------------------------------------------------------------
   // Coins are earned with XP (1 each) and spent in the shop; spending doesn't
-  // lower XP, levels or the leaderboard. Outfits, frames and colours are kept
-  // once bought; one of each kind is worn ([_equipped], by kind name).
+  // lower XP, levels or the leaderboard. Collectibles are kept once bought;
+  // one of each kind is selected ([_equipped], by kind name).
 
   static const maxFreezes = 2;
 
-  int get coins => max(0, totalXp - stat('coinsSpent'));
+  // Admin grants add spendable coins without changing XP or leaderboard rank.
+  int get coins => max(0, totalXp + stat('coinBonus') - stat('coinsSpent'));
 
-  bool owns(ShopItem item) => _owned.contains(item.id);
+  bool owns(ShopItem item) => _owned.contains(item.id) ||
+      (item.kind == ShopKind.sticker && stickerUnlockedByProgress(BimoSticker.byId(item.id)!));
 
-  /// The frame or app colour being used, if any. (Outfits: see [wornIn].)
+  bool stickerUnlockedByProgress(BimoSticker sticker) => switch (sticker.milestone) {
+    StickerMilestone.learned5 => _learned.length >= 5,
+    StickerMilestone.learned15 => _learned.length >= 15,
+    StickerMilestone.learned30 => _learned.length >= 30,
+    StickerMilestone.checkpoint1 => checkpointsPassed >= 1,
+    StickerMilestone.checkpoint3 => checkpointsPassed >= 3,
+    StickerMilestone.checkpoint5 => checkpointsPassed >= 5,
+    StickerMilestone.quiz5 => stat('quizzes') >= 5,
+    StickerMilestone.quiz10 => stat('quizzes') >= 10,
+    StickerMilestone.perfect1 => stat('perfectQuizzes') >= 1,
+    null => false,
+  };
+
+  List<String?> get placedStickers => List.generate(3, (slot) {
+    final id = _equipped['sticker:$slot'];
+    return BimoSticker.byId(id) == null ? null : id;
+  });
+
+  void placeSticker(int slot, BimoSticker? sticker) {
+    if (slot < 0 || slot >= 3) return;
+    if (sticker != null && !owns(ShopItem.byId(sticker.id)!)) return;
+    if (sticker == null) {
+      _equipped['sticker:$slot'] = '';
+    } else {
+      for (var other = 0; other < 3; other++) {
+        if (_equipped['sticker:$other'] == sticker.id) _equipped['sticker:$other'] = '';
+      }
+      _equipped['sticker:$slot'] = sticker.id;
+    }
+    _saveEquipped();
+    notifyListeners();
+  }
+
+  /// The selected shop item of [kind], if any. (Outfits: see [wornIn].)
   ShopItem? worn(ShopKind kind) => ShopItem.byId(_equipped[kind.name]);
 
   static String _slotKey(OutfitSlot slot) => 'outfit:${slot.name}';
@@ -888,16 +927,18 @@ class UserData extends ChangeNotifier {
   ShopItem? wornIn(OutfitSlot slot) => ShopItem.byId(_equipped[_slotKey(slot)]);
 
   /// Whether [item] is being worn or used.
-  bool isWearing(ShopItem item) =>
-      item.kind == ShopKind.outfit ? _equipped[_slotKey(item.slot!)] == item.id : _equipped[item.kind.name] == item.id;
+  bool isWearing(ShopItem item) => item.kind == ShopKind.sticker
+      ? placedStickers.contains(item.id)
+      : item.kind == ShopKind.outfit ? _equipped[_slotKey(item.slot!)] == item.id : _equipped[item.kind.name] == item.id;
 
-  /// The outfits showing on Bimo: a costume hides the head, face, palm and
-  /// wrist items (they come back when it's taken off).
+  /// The visual items showing on Bimo. A costume hides head, face, palm and
+  /// wrist outfits, while the selected floating effect remains visible.
   List<String> get visibleOutfits {
     final costume = wornIn(OutfitSlot.costume) != null;
     return [
       for (final slot in OutfitSlot.values)
         if (!(costume && slot.underCostume)) ?_equipped[_slotKey(slot)],
+      if (BimoEffect.byId(_equipped[ShopKind.effect.name]) case final effect?) effect.id,
     ];
   }
 
@@ -906,7 +947,7 @@ class UserData extends ChangeNotifier {
   bool canBuy(ShopItem item) =>
       coins >= item.price && (item.kind == ShopKind.freeze ? freezesLeft < maxFreezes : !owns(item));
 
-  /// Buys [item] (and wears it). Returns false if it can't be bought.
+  /// Buys [item] and equips wearable items. Returns false if it can't be bought.
   bool buy(ShopItem item) {
     if (!canBuy(item)) return false;
     _stats['coinsSpent'] = stat('coinsSpent') + item.price;
@@ -915,7 +956,7 @@ class UserData extends ChangeNotifier {
     } else {
       _owned.add(item.id);
       _prefs.setStringList('owned', _owned.toList());
-      _put(item);
+      if (item.kind != ShopKind.sticker) _put(item);
       _saveEquipped();
     }
     _saveStats();
@@ -925,11 +966,14 @@ class UserData extends ChangeNotifier {
   /// Wears [item] (already bought), or takes off whatever of [kind] is worn
   /// (for outfits: everything, back to the original Bimo).
   void wear(ShopKind kind, ShopItem? item) {
+    if (kind == ShopKind.sticker) return;
     if (item != null && !owns(item)) return;
     if (item != null) {
       _put(item);
     } else if (kind == ShopKind.outfit) {
       _equipped.removeWhere((k, _) => k.startsWith('outfit:'));
+    } else if (kind == ShopKind.effect) {
+      _equipped[kind.name] = '';
     } else {
       _equipped.remove(kind.name);
     }
@@ -955,10 +999,14 @@ class UserData extends ChangeNotifier {
     if (slot.underCostume) _equipped.remove(_slotKey(OutfitSlot.costume));
   }
 
-  /// Older versions wore one outfit under 'outfit': move it to its slot.
+  /// Move older outfit and effect selections into their current shop slots.
   void _migrateOutfit() {
     final old = ShopItem.byId(_equipped.remove('outfit'));
     if (old?.slot case final slot?) _equipped.putIfAbsent(_slotKey(slot), () => old!.id);
+    final oldEffect = _equipped.remove('outfit:effect');
+    if (BimoEffect.byId(oldEffect) case final effect?) {
+      _equipped.putIfAbsent(ShopKind.effect.name, () => effect.id);
+    }
     // Items no longer sold (or unknown) are dropped.
     _equipped.removeWhere((k, v) => k.startsWith('outfit:') && ShopItem.byId(v) == null);
   }
@@ -970,8 +1018,11 @@ class UserData extends ChangeNotifier {
 
   void _showWorn() {
     wornOutfits.value = visibleOutfits;
-    wornTheme.value = _equipped[ShopKind.theme.name];
-    wornDance.value = _equipped[ShopKind.dance.name];
+    wornDance.value = worn(ShopKind.dance)?.id;
+    wornPet.value = worn(ShopKind.pet)?.id;
+    wornExpression.value = worn(ShopKind.expression)?.id;
+    wornSong.value = worn(ShopKind.song)?.id;
+    wornBubble.value = worn(ShopKind.bubble)?.id;
   }
 
   /// Covers missed days since the streak's last day with streak freezes, if
@@ -1043,6 +1094,7 @@ class UserData extends ChangeNotifier {
     ((json['equipped'] as Map?) ?? const {}).forEach((k, v) {
       if (v is String) _equipped.putIfAbsent(k as String, () => v);
     });
+    _equipped.remove('theme');
     _migrateOutfit();
     // Per sign, the most recently answered schedule wins.
     ((json['reviews'] as Map?) ?? const {}).forEach((k, v) {

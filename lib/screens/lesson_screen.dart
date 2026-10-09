@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../models/sign.dart';
+import '../models/shop_item.dart';
 import '../models/sign_mode.dart';
 import '../services/sfx.dart';
 import '../services/sign_repository.dart';
@@ -90,6 +91,7 @@ class _LessonScreenState extends State<LessonScreen> {
     final learned = UserData.instance.learnedCount(signs);
     final messenger = ScaffoldMessenger.of(context);
     Sfx.play(Sound.complete);
+    lessonCompletedPulse.value++;
     Navigator.of(context).pop();
     messenger.showSnackBar(SnackBar(content: Text('🎉 Lesson done! $learned of ${signs.length} signs learned')));
   }

@@ -3,6 +3,160 @@ part of 'mascot.dart';
 /// Extra wardrobe pieces use the same body, thumb and shoe transforms as
 /// Bimo's original clothes, so they follow his dance poses.
 extension _CollectibleOutfits on _MascotPainter {
+  void _costumeBody(Canvas canvas, String id) {
+    final palm = RRect.fromLTRBR(106, 196, 296, 376, const Radius.circular(72));
+    canvas.save();
+    canvas.clipRRect(palm);
+    switch (id) {
+      case 'rainy':
+        canvas.drawRect(const Rect.fromLTRB(106, 316, 296, 380), _fill(const Color(0xFFFACC15)));
+        canvas.drawLine(const Offset(201, 316), const Offset(201, 376), _stroke(const Color(0xFFEAB308), 4));
+        for (final y in [339.0, 360.0]) {
+          canvas.drawCircle(Offset(212, y), 4, _fill(const Color(0xFF1D4ED8)));
+        }
+        canvas.drawRect(const Rect.fromLTRB(126, 357, 160, 365), _fill(const Color(0xFF2563EB)));
+        canvas.drawRect(const Rect.fromLTRB(243, 357, 277, 365), _fill(const Color(0xFF2563EB)));
+      case 'chefhat':
+        canvas.drawRRect(RRect.fromLTRBR(145, 320, 257, 389, const Radius.circular(12)), _fill(Colors.white));
+        canvas.drawRRect(RRect.fromLTRBR(145, 320, 257, 389, const Radius.circular(12)), _stroke(const Color(0xFFCBD5E1), 3));
+        canvas.drawLine(const Offset(145, 326), const Offset(120, 311), _stroke(Colors.white, 8));
+        canvas.drawLine(const Offset(257, 326), const Offset(283, 311), _stroke(Colors.white, 8));
+        canvas.drawRRect(RRect.fromLTRBR(175, 343, 227, 361, const Radius.circular(5)), _fill(const Color(0xFFFEE2E2)));
+        canvas.drawLine(const Offset(176, 343), const Offset(226, 343), _stroke(const Color(0xFFDC2626), 3));
+      case 'doctor':
+        canvas.drawPath(Path()..moveTo(120, 316)..lineTo(173, 315)..lineTo(195, 376)..lineTo(108, 376)..close(), _fill(Colors.white));
+        canvas.drawPath(Path()..moveTo(229, 315)..lineTo(282, 316)..lineTo(294, 376)..lineTo(207, 376)..close(), _fill(Colors.white));
+        canvas.drawLine(const Offset(150, 322), const Offset(183, 374), _stroke(const Color(0xFFCBD5E1), 3));
+        canvas.drawLine(const Offset(252, 322), const Offset(219, 374), _stroke(const Color(0xFFCBD5E1), 3));
+        canvas.drawPath(Path()..moveTo(163, 323)..cubicTo(148, 350, 177, 358, 200, 350)..cubicTo(223, 358, 251, 350, 239, 323), _stroke(const Color(0xFF334155), 5));
+        canvas.drawCircle(const Offset(200, 351), 10, _fill(const Color(0xFF94A3B8)));
+        canvas.drawCircle(const Offset(200, 351), 6, _fill(const Color(0xFFE2E8F0)));
+        canvas.drawRect(const Rect.fromLTRB(249, 340, 269, 356), _fill(const Color(0xFF60A5FA)));
+        canvas.drawLine(const Offset(253, 348), const Offset(265, 348), _stroke(Colors.white, 3));
+      case 'festival':
+        canvas.drawRect(const Rect.fromLTRB(106, 318, 296, 380), _fill(const Color(0xFFDB2777)));
+        for (final p in [const Offset(135, 338), const Offset(180, 361), const Offset(233, 330), const Offset(267, 363)]) {
+          _flower(canvas, p, const Color(0xFFFDE047), 10);
+        }
+        canvas.drawLine(const Offset(128, 369), const Offset(275, 369), _stroke(const Color(0xFFFDE047), 6));
+      case 'beach':
+        canvas.drawRect(const Rect.fromLTRB(106, 319, 296, 380), _fill(const Color(0xFF38BDF8)));
+        for (final y in [332.0, 350.0, 368.0]) {
+          canvas.drawLine(Offset(109, y), Offset(294, y), _stroke(Colors.white, 6));
+        }
+        _flower(canvas, const Offset(260, 347), const Color(0xFFFB7185), 12);
+      case 'pajamas':
+        canvas.drawRect(const Rect.fromLTRB(106, 317, 296, 380), _fill(const Color(0xFF818CF8)));
+        canvas.drawLine(const Offset(201, 317), const Offset(201, 376), _stroke(Colors.white, 4));
+        for (final y in [336.0, 355.0, 373.0]) {
+          canvas.drawCircle(Offset(212, y), 4, _fill(const Color(0xFFFDE68A)));
+        }
+        for (final p in [const Offset(141, 341), const Offset(162, 366), const Offset(247, 336), const Offset(270, 362)]) {
+          canvas.drawCircle(p, 3, _fill(const Color(0xFFFDE68A)));
+        }
+      case 'gardener':
+        canvas.drawRRect(RRect.fromLTRBR(133, 323, 269, 390, const Radius.circular(11)), _fill(const Color(0xFF22C55E)));
+        canvas.drawLine(const Offset(151, 324), const Offset(166, 376), _stroke(const Color(0xFF166534), 9));
+        canvas.drawLine(const Offset(251, 324), const Offset(236, 376), _stroke(const Color(0xFF166534), 9));
+        canvas.drawRRect(RRect.fromLTRBR(177, 344, 225, 366, const Radius.circular(5)), _fill(const Color(0xFF86EFAC)));
+        _flower(canvas, const Offset(201, 355), const Color(0xFFF472B6), 8);
+      case 'astronaut':
+        canvas.drawRect(const Rect.fromLTRB(106, 315, 296, 380), _fill(const Color(0xFFE2E8F0)));
+        canvas.drawRRect(RRect.fromLTRBR(157, 333, 245, 369, const Radius.circular(9)), _fill(const Color(0xFF64748B)));
+        canvas.drawCircle(const Offset(178, 351), 8, _fill(const Color(0xFF22D3EE)));
+        canvas.drawCircle(const Offset(201, 351), 8, _fill(const Color(0xFFFACC15)));
+        canvas.drawCircle(const Offset(224, 351), 8, _fill(const Color(0xFFFB7185)));
+      case 'cape':
+        canvas.drawPath(Path()..moveTo(165, 336)..lineTo(201, 321)..lineTo(237, 336)..lineTo(201, 372)..close(), _fill(const Color(0xFFFACC15)));
+        canvas.drawPath(_outfitStar(const Offset(201, 346), 16), _fill(const Color(0xFFDC2626)));
+    }
+    canvas.restore();
+    if (id == 'gardener') _wateringCan(canvas);
+  }
+
+  void _costumeHead(Canvas canvas, String id) {
+    switch (id) {
+      case 'rainy':
+        _costumeHat(canvas, const Color(0xFFFACC15), const Color(0xFFCA8A04), brim: true);
+        canvas.drawLine(const Offset(126, 131), const Offset(111, 188), _stroke(const Color(0xFF2563EB), 5));
+        canvas.drawLine(const Offset(268, 130), const Offset(286, 188), _stroke(const Color(0xFF2563EB), 5));
+      case 'doctor':
+        _costumeHat(canvas, Colors.white, const Color(0xFF94A3B8));
+        canvas.drawRect(const Rect.fromLTRB(188, 40, 206, 75), _fill(const Color(0xFFEF4444)));
+        canvas.drawRect(const Rect.fromLTRB(180, 49, 214, 66), _fill(const Color(0xFFEF4444)));
+      case 'festival':
+        _costumeHat(canvas, const Color(0xFFDB2777), const Color(0xFF9D174D), brim: true);
+        _flower(canvas, const Offset(245, 66), const Color(0xFFFDE047), 16);
+        for (final p in [const Offset(144, 109), const Offset(168, 66), const Offset(217, 44)]) {
+          canvas.drawCircle(p, 4, _fill(const Color(0xFFFDE047)));
+        }
+      case 'beach':
+        _costumeHat(canvas, const Color(0xFFFDE68A), const Color(0xFFB45309), brim: true, wide: true);
+        canvas.drawLine(const Offset(151, 89), const Offset(244, 89), _stroke(const Color(0xFFFB7185), 8));
+      case 'pajamas':
+        final cap = Path()..moveTo(150, 99)..quadraticBezierTo(170, 34, 237, 57)..quadraticBezierTo(276, 43, 292, 8)..quadraticBezierTo(290, 90, 244, 107)..close();
+        canvas.drawPath(cap, _fill(const Color(0xFF818CF8)));
+        canvas.drawPath(cap, _stroke(const Color(0xFF4F46E5), 4));
+        canvas.drawCircle(const Offset(292, 8), 12, _fill(const Color(0xFFFDE68A)));
+        canvas.drawLine(const Offset(150, 99), const Offset(246, 99), _stroke(Colors.white, 9));
+      case 'gardener':
+        _costumeHat(canvas, const Color(0xFF86EFAC), const Color(0xFF166534), brim: true);
+        _flower(canvas, const Offset(237, 70), const Color(0xFFF472B6), 12);
+    }
+  }
+
+  void _costumeHat(Canvas canvas, Color fabric, Color edge, {bool brim = false, bool wide = false}) {
+    final crown = Path()..moveTo(145, 99)..quadraticBezierTo(147, 35, 198, 35)..quadraticBezierTo(249, 35, 252, 99)..close();
+    canvas.drawPath(crown, _fill(fabric));
+    canvas.drawPath(crown, _stroke(edge, 4));
+    if (brim) {
+      final w = wide ? 120.0 : 97.0;
+      canvas.drawOval(Rect.fromCenter(center: const Offset(198, 103), width: w * 2, height: 25), _fill(fabric));
+      canvas.drawOval(Rect.fromCenter(center: const Offset(198, 103), width: w * 2, height: 25), _stroke(edge, 4));
+    } else {
+      canvas.drawLine(const Offset(145, 99), const Offset(252, 99), _stroke(edge, 6));
+    }
+  }
+
+  void _wateringCan(Canvas canvas) {
+    final body = RRect.fromLTRBR(265, 336, 317, 373, const Radius.circular(8));
+    canvas.drawRRect(body, _fill(const Color(0xFF60A5FA)));
+    canvas.drawRRect(body, _stroke(const Color(0xFF1D4ED8), 4));
+    canvas.drawArc(const Rect.fromLTRB(278, 315, 306, 349), pi, pi, false, _stroke(const Color(0xFF1D4ED8), 5));
+    canvas.drawPath(Path()..moveTo(311, 347)..lineTo(339, 332)..lineTo(343, 341)..lineTo(316, 359)..close(), _fill(const Color(0xFF60A5FA)));
+    canvas.drawCircle(const Offset(341, 336), 9, _fill(const Color(0xFF1D4ED8)));
+    for (final p in [const Offset(349, 355), const Offset(360, 366), const Offset(340, 373)]) {
+      canvas.drawCircle(p, 3, _fill(const Color(0xFF38BDF8)));
+    }
+  }
+
+  bool _costumeShoe(Canvas canvas, double x, double toe) {
+    Color? fabric;
+    Color? edge;
+    if (_wears('rainy')) {
+      fabric = const Color(0xFFFACC15);
+      edge = const Color(0xFFCA8A04);
+    } else if (_wears('pajamas')) {
+      fabric = const Color(0xFF818CF8);
+      edge = const Color(0xFF4F46E5);
+    } else if (_wears('beach')) {
+      fabric = const Color(0xFFFDE68A);
+      edge = const Color(0xFFB45309);
+    } else if (_wears('gardener')) {
+      fabric = const Color(0xFF22C55E);
+      edge = const Color(0xFF166534);
+    } else if (_wears('astronaut')) {
+      fabric = const Color(0xFFE2E8F0);
+      edge = const Color(0xFF64748B);
+    }
+    if (fabric == null || edge == null) return false;
+    canvas.drawRRect(RRect.fromLTRBR(x - 20, 402, x + 20, 441, const Radius.circular(9)), _fill(fabric));
+    canvas.drawRRect(RRect.fromLTRBR(x - 20, 402, x + 20, 441, const Radius.circular(9)), _stroke(edge, 3));
+    canvas.drawOval(Rect.fromCenter(center: Offset(x + toe * 8, 437), width: 54, height: 22), _fill(fabric));
+    canvas.drawLine(Offset(x - 24, 445), Offset(x + 26, 445), _stroke(edge, 5));
+    return true;
+  }
+
   void _frogHat(Canvas canvas) {
     const green = Color(0xFF84CC16), edge = Color(0xFF3F6212);
     final crown = Path()
@@ -222,8 +376,8 @@ extension _CollectibleOutfits on _MascotPainter {
         Paint()
           ..shader = RadialGradient(
             colors: [
-              const Color(0xFFFDE047).withValues(alpha: pulse * 0.55),
-              const Color(0x00FDE047),
+              const Color(0xFFF97316).withValues(alpha: pulse * 0.55),
+              const Color(0x00F97316),
             ],
           ).createShader(Rect.fromCircle(center: p, radius: 22)),
       );
