@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -115,27 +116,34 @@ class _RecognizeScreenState extends State<RecognizeScreen> {
             child: Column(
               children: [
                 _Header(target: target, onSwitchCamera: _cubit.switchCamera),
-                if (target == null) const _ModePicker() else _TargetCard(target: target),
+                if (target != null)
+                  _TargetCard(target: target)
+                else if (!kIsWeb) // Modes only matter with a camera.
+                  const _ModePicker(),
                 const Expanded(
                   child: Padding(padding: EdgeInsets.fromLTRB(16, 10, 16, 0), child: RecognitionCamera()),
                 ),
-                _ResultPanel(
-                  target: target,
-                  text: target == null ? _text : null,
-                  auto: _auto,
-                  onAuto: (v) => setState(() {
-                    _auto = v;
-                    if (!v) _autoTimer?.cancel();
-                  }),
-                  onAppend: _append,
-                  onBackspace: () => setState(() {
-                    if (_text.isEmpty) return;
-                    // Words are added with a leading space; remove the whole last word.
-                    final cut = _cubit.state.mode == SignMode.alphabet ? _text.length - 1 : _text.lastIndexOf(' ');
-                    _text = cut <= 0 ? '' : _text.substring(0, cut);
-                  }),
-                  onClear: () => setState(() => _text = ''),
-                ),
+                // No camera on the web, so the result/sentence card has nothing to show.
+                if (kIsWeb)
+                  const SizedBox(height: 16)
+                else
+                  _ResultPanel(
+                    target: target,
+                    text: target == null ? _text : null,
+                    auto: _auto,
+                    onAuto: (v) => setState(() {
+                      _auto = v;
+                      if (!v) _autoTimer?.cancel();
+                    }),
+                    onAppend: _append,
+                    onBackspace: () => setState(() {
+                      if (_text.isEmpty) return;
+                      // Words are added with a leading space; remove the whole last word.
+                      final cut = _cubit.state.mode == SignMode.alphabet ? _text.length - 1 : _text.lastIndexOf(' ');
+                      _text = cut <= 0 ? '' : _text.substring(0, cut);
+                    }),
+                    onClear: () => setState(() => _text = ''),
+                  ),
               ],
             ),
           ),
@@ -174,11 +182,13 @@ class _Header extends StatelessWidget {
               ],
             ),
           ),
-          IconButton.filledTonal(
-            tooltip: 'Switch camera',
-            icon: const Icon(Icons.cameraswitch_rounded),
-            onPressed: onSwitchCamera,
-          ),
+          // No camera on the web.
+          if (!kIsWeb)
+            IconButton.filledTonal(
+              tooltip: 'Switch camera',
+              icon: const Icon(Icons.cameraswitch_rounded),
+              onPressed: onSwitchCamera,
+            ),
         ],
       ),
     );
