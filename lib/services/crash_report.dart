@@ -9,7 +9,7 @@ class CrashReport {
 
   /// Returns true if a report was shown.
   static Future<bool> showIfAny(BuildContext context) async {
-    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return false;
     String? report;
     try {
       report = await _channel.invokeMethod<String>('takeLastCrash');

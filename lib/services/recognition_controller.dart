@@ -40,6 +40,12 @@ class RecognitionController extends ChangeNotifier {
   DateTime? _lastFrameAt;
 
   Future<void> start() async {
+    if (kIsWeb) {
+      error = 'Camera recognition needs the Android or iOS app.';
+      permission = PermissionStatus.denied;
+      notifyListeners();
+      return;
+    }
     final status = await Permission.camera.request();
     if (_disposed) return;
     permission = status;
@@ -61,6 +67,7 @@ class RecognitionController extends ChangeNotifier {
       _classifiers[mode] ??= await SignClassifier.load(mode);
 
   Future<void> setMode(SignMode mode) async {
+    if (kIsWeb) return;
     await _classifierFor(mode);
     _mode = mode;
     reset();

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:permission_handler/permission_handler.dart';
@@ -79,6 +81,10 @@ class RecognitionCubit extends Cubit<RecognitionState> {
   static const _minMotion = Duration(milliseconds: 1000);
 
   Future<void> start() async {
+    if (kIsWeb) {
+      if (!isClosed) emit(state.copyWith(permission: PermissionStatus.denied, error: 'Camera recognition needs the Android or iOS app.'));
+      return;
+    }
     final status = await Permission.camera.request();
     if (isClosed) return;
     emit(state.copyWith(permission: status));
@@ -102,6 +108,7 @@ class RecognitionCubit extends Cubit<RecognitionState> {
   Future<SignClassifier> _classifierFor(SignMode mode) async => _classifiers[mode] ??= await SignClassifier.load(mode);
 
   Future<void> setMode(SignMode mode) async {
+    if (kIsWeb) return;
     await _classifierFor(mode);
     if (isClosed) return;
     emit(state.copyWith(mode: mode));

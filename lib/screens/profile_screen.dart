@@ -90,6 +90,13 @@ class ProfileScreen extends StatelessWidget {
             ),
             if (Account.instance.signedIn) ...[
               ListTile(
+                leading: const Icon(Icons.phone_outlined),
+                title: const Text('Phone number'),
+                subtitle: Text(Account.instance.phoneNumber ?? 'Add a phone number to your account'),
+                trailing: const Icon(Icons.edit_outlined),
+                onTap: () => _editPhoneNumber(context),
+              ),
+              ListTile(
                 leading: const Icon(Icons.badge_outlined),
                 title: const Text('Name'),
                 subtitle: Text(Account.instance.name),
@@ -348,6 +355,65 @@ Future<void> _editName(BuildContext context) async {
     messenger.showSnackBar(SnackBar(content: Text('Hi, $trimmed!')));
   } catch (_) {
     messenger.showSnackBar(const SnackBar(content: Text('Could not save your name. Check your internet connection.')));
+  }
+}
+
+Future<void> _editPhoneNumber(BuildContext context) async {
+  final account = Account.instance;
+  final controller = TextEditingController(text: account.phoneNumber ?? '');
+  final formKey = GlobalKey<FormState>();
+  final phone = await showDialog<String>(
+    context: context,
+    builder: (context) => AlertDialog(
+      title: const Text('Phone number'),
+      content: Form(
+        key: formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            TextFormField(
+              controller: controller,
+              autofocus: true,
+              keyboardType: TextInputType.phone,
+              maxLength: 24,
+              decoration: const InputDecoration(labelText: 'Phone number', hintText: '+60 12 345 6789'),
+              validator: (value) {
+                final digits = (value ?? '').replaceAll(RegExp(r'\D'), '');
+                if ((value ?? '').trim().isNotEmpty && (digits.length < 7 || digits.length > 15)) {
+                  return 'Enter 7–15 digits, including your country code.';
+                }
+                return null;
+              },
+              onFieldSubmitted: (_) {
+                if (formKey.currentState!.validate()) Navigator.of(context).pop(controller.text.trim());
+              },
+            ),
+            const Text('Saved privately to your account. This number is not verified or shown to other learners.'),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.of(context).pop(), child: const Text('Cancel')),
+        if (account.phoneNumber != null)
+          TextButton(onPressed: () => Navigator.of(context).pop(''), child: const Text('Remove')),
+        FilledButton(
+          onPressed: () {
+            if (formKey.currentState!.validate()) Navigator.of(context).pop(controller.text.trim());
+          },
+          child: const Text('Save'),
+        ),
+      ],
+    ),
+  );
+  controller.dispose();
+  if (phone == null || !context.mounted) return;
+  final messenger = ScaffoldMessenger.of(context);
+  try {
+    await account.setPhoneNumber(phone.isEmpty ? null : phone);
+    messenger.showSnackBar(SnackBar(content: Text(phone.isEmpty ? 'Phone number removed.' : 'Phone number saved.')));
+  } catch (error) {
+    messenger.showSnackBar(SnackBar(content: Text('Could not save phone number: $error')));
   }
 }
 

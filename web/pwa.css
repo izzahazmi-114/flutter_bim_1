@@ -1,0 +1,17 @@
+#pwa-banner[hidden] { display: none; }
+#pwa-banner {
+  position: fixed; z-index: 2147483647;
+  top: max(12px, env(safe-area-inset-top)); left: 12px; right: 12px;
+  box-sizing: border-box; max-width: 480px; margin: 0 auto;
+  padding: 14px 16px; border: 1px solid #5eead4; border-radius: 16px;
+  background: #f0fdfa; color: #134e4a;
+  box-shadow: 0 6px 28px #0003;
+  font: 15px/1.45 system-ui, sans-serif;
+}
+.pwa-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+#pwa-banner button {
+  font: inherit; font-weight: 600; min-height: 44px; padding: 8px 16px;
+  border: 0; border-radius: 10px; background: #0f766e; color: white; cursor: pointer;
+}
+#pwa-banner #pwa-dismiss { background: transparent; color: #134e4a; }
+#pwa-banner button:focus-visible { outline: 3px solid #0891b2; outline-offset: 3px; }

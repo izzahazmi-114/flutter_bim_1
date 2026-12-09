@@ -41,6 +41,19 @@ class Account extends ChangeNotifier {
     return email?.split('@').first ?? 'Guest';
   }
 
+  /// Optional phone number saved in this account's private user metadata.
+  String? get phoneNumber {
+    final value = user?.userMetadata?['phone_number'];
+    return value is String && value.trim().isNotEmpty ? value.trim() : null;
+  }
+
+  /// Saves the phone number as a private profile detail; it is not verified
+  /// or shown to other learners.
+  Future<void> setPhoneNumber(String? phoneNumber) async {
+    await _online.auth.updateUser(UserAttributes(data: {'phone_number': phoneNumber?.trim()}));
+    notifyListeners();
+  }
+
   /// Public URL of the profile picture, or null.
   String? get avatarUrl => user?.userMetadata?['avatar_url'] as String?;
 

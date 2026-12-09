@@ -23,6 +23,19 @@ class RecognitionCamera extends StatelessWidget {
   }
 
   Widget _stage() {
+    if (kIsWeb) {
+      return const Center(
+        child: SingleChildScrollView(
+          padding: EdgeInsets.all(24),
+          child: Text(
+            'Camera recognition needs the Android or iOS app.\n\n'
+            'Explore the dictionary, lessons and Bimo shop in this web app.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: Colors.white, fontSize: 16),
+          ),
+        ),
+      );
+    }
     return BlocBuilder<RecognitionCubit, RecognitionState>(
       buildWhen: (p, c) => p.permission != c.permission || p.frontCamera != c.frontCamera || p.mode != c.mode,
       builder: (context, state) {
