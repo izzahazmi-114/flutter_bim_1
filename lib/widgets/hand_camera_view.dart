@@ -21,7 +21,7 @@ class HandCameraView extends StatelessWidget {
   Widget build(BuildContext context) {
     final platform = defaultTargetPlatform;
     if (kIsWeb || (platform != TargetPlatform.android && platform != TargetPlatform.iOS)) {
-      return const Center(child: Text('Camera recognition needs the Android or iOS app.'));
+      return const Center(child: Text('Download the Android app to use the camera.'));
     }
     final color = this.color ?? Theme.of(context).colorScheme.primary;
     // The preview uses FIT_CENTER with the same aspect ratio as the analysed

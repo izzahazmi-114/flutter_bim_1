@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../cubits/frame_cubit.dart';
 import '../cubits/recognition_cubit.dart';
@@ -23,19 +24,7 @@ class RecognitionCamera extends StatelessWidget {
   }
 
   Widget _stage() {
-    if (kIsWeb) {
-      return const Center(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.all(24),
-          child: Text(
-            'Camera recognition needs the Android or iOS app.\n\n'
-            'Explore the dictionary, lessons and Bimo shop in this web app.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: Colors.white, fontSize: 16),
-          ),
-        ),
-      );
-    }
+    if (kIsWeb) return const _DownloadAppMessage();
     return BlocBuilder<RecognitionCubit, RecognitionState>(
       buildWhen: (p, c) => p.permission != c.permission || p.frontCamera != c.frontCamera || p.mode != c.mode,
       builder: (context, state) {
@@ -59,6 +48,59 @@ class RecognitionCamera extends StatelessWidget {
           ],
         );
       },
+    );
+  }
+}
+
+/// Shown in the web version, where camera recognition isn't available:
+/// points people to the Android app download page.
+class _DownloadAppMessage extends StatelessWidget {
+  const _DownloadAppMessage();
+
+  static final _downloadPage = Uri.parse('https://izzah114-bim-sign.static.hf.space');
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.photo_camera_outlined, color: Colors.white, size: 40),
+            const SizedBox(height: 12),
+            const Text(
+              'Download the app to use the camera',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'Signing to the camera works in the Android app. '
+              'You can still explore the dictionary, lessons and Bimo shop here.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 14),
+            ),
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => launchUrl(_downloadPage, webOnlyWindowName: '_blank'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.white,
+                foregroundColor: const Color(0xFF0B0B0F),
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+              ),
+              icon: const Icon(Icons.download_rounded),
+              label: const Text('Download for Android'),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'iPhone app coming soon.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white54, fontSize: 12),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

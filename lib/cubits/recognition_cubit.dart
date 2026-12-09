@@ -82,7 +82,7 @@ class RecognitionCubit extends Cubit<RecognitionState> {
 
   Future<void> start() async {
     if (kIsWeb) {
-      if (!isClosed) emit(state.copyWith(permission: PermissionStatus.denied, error: 'Camera recognition needs the Android or iOS app.'));
+      if (!isClosed) emit(state.copyWith(permission: PermissionStatus.denied, error: 'Download the Android app to use the camera.'));
       return;
     }
     final status = await Permission.camera.request();

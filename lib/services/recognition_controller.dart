@@ -41,7 +41,7 @@ class RecognitionController extends ChangeNotifier {
 
   Future<void> start() async {
     if (kIsWeb) {
-      error = 'Camera recognition needs the Android or iOS app.';
+      error = 'Download the Android app to use the camera.';
       permission = PermissionStatus.denied;
       notifyListeners();
       return;

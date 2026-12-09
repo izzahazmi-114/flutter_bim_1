@@ -6,7 +6,7 @@ export 'sign_prediction.dart';
 /// Browser inference needs a separate camera and ML implementation.
 class SignClassifier {
   static const unavailable =
-      'Camera recognition is available in the Android and iOS app. '
+      'Download the Android app to use the camera. '
       'You can still explore the dictionary, lessons and Bimo shop here.';
 
   static Future<SignClassifier> load(SignMode mode) async =>
